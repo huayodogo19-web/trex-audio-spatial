@@ -1,0 +1,117 @@
+pub mod dsp;
+pub mod pw_node;
+
+mod autostart;
+mod commands;
+mod ipc;
+mod media;
+mod outputs;
+mod state;
+mod visualizer;
+
+pub use state::socket_path;
+
+use std::io::{Write};
+use std::os::unix::net::{UnixStream};
+use std::sync::atomic::{AtomicBool};
+use std::sync::{Arc, Mutex};
+use tauri::{Manager, WindowEvent};
+use crate::dsp::chain::{SharedDspState};
+use crate::pw_node::AudioEngineHandle;
+use crate::autostart::sync_autostart_file;
+use crate::ipc::{start_ipc_server};
+use crate::state::{AppState, load_config};
+use crate::visualizer::stop_visualizer_inner;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    // Instancia unica: si ya corre en segundo plano, muestra la ventana existente y sale
+    let sock = socket_path();
+    if let Ok(mut stream) = UnixStream::connect(&sock) {
+        let _ = stream.write_all(b"show\n");
+        let _ = stream.flush();
+        return;
+    }
+
+    let initial = load_config();
+    if initial.autostart {
+        sync_autostart_file(true);
+    }
+    let shared = Arc::new(SharedDspState::new(initial.active));
+    let engine = AudioEngineHandle::start(shared.clone());
+
+    tauri::Builder::default()
+        .manage(AppState {
+            shared,
+            saved_profiles: Mutex::new(initial.saved_profiles),
+            theme: Mutex::new(initial.theme),
+            language: Mutex::new(initial.language),
+            autostart: Mutex::new(initial.autostart),
+            vis_running: Arc::new(AtomicBool::new(false)),
+            vis_child: Arc::new(Mutex::new(None)),
+            selected_player: Mutex::new(String::new()),
+            art_cache: Mutex::new((String::new(), String::new())),
+            _engine: Mutex::new(engine),
+        })
+        .setup(|app| {
+            start_ipc_server(app.handle().clone());
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                if let Some(state) = window.try_state::<AppState>() {
+                    stop_visualizer_inner(&state.vis_running, &state.vis_child);
+                }
+                let _ = window.hide();
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::get_config,
+            commands::set_profile,
+            commands::set_master,
+            commands::set_master_volume,
+            commands::set_spatial,
+            commands::set_headphone,
+            commands::set_intensity,
+            commands::set_loudness,
+            commands::set_dialogue,
+            commands::set_leveler,
+            commands::set_eq_enabled,
+            commands::set_auto_preamp,
+            commands::set_eq_mode,
+            commands::set_eq_band,
+            commands::reset_eq,
+            commands::set_parametric_bands,
+            commands::reset_parametric_eq,
+            commands::set_room_size,
+            commands::set_speaker_gain,
+            commands::set_speaker_angle,
+            commands::reset_speakers,
+            commands::set_sofa_path,
+            commands::set_test_config,
+            commands::stop_test,
+            commands::save_profile,
+            commands::load_profile,
+            commands::delete_profile,
+            commands::set_theme,
+            commands::reset_theme,
+            commands::set_language,
+            autostart::set_autostart,
+            media::get_media_state,
+            media::media_control,
+            media::media_seek,
+            media::set_system_volume,
+            media::toggle_system_mute,
+            visualizer::set_visualizer_active,
+            media::set_media_player,
+            outputs::list_audio_outputs,
+            outputs::set_audio_output,
+            commands::get_audio_meter,
+            commands::open_main_window,
+            commands::hide_mini_window,
+            commands::quit_app,
+        ])
+        .run(tauri::generate_context!())
+        .expect("Error al ejecutar T-REX AUDIO SPATIAL");
+}

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>T-REX Mini</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="mini.js" defer></script>
+  </head>
+  <body class="mini-body">
+    <div class="mini-shell">
+      <div class="mini-head">
+        <div class="mini-brand">
+          <span>T-REX AUDIO</span>
+          <span class="ver-tag">1.2.4 beta</span>
+        </div>
+        <button id="mini-close-btn" class="mini-close" title="Ocultar" type="button">×</button>
+      </div>
+
+      <button id="mini-power-btn" class="mini-power active" type="button">
+        <span id="mini-power-text">ENCENDIDO</span>
+      </button>
+
+      <div class="hp-block">
+        <span class="mini-title">Modo Espacial</span>
+        <div class="segmented four compact" id="mini-spatial">
+          <button data-spatial="surround71" type="button">7.1</button>
+          <button data-spatial="surround51" type="button">5.1</button>
+          <button data-spatial="stereo21" type="button">2.1</button>
+          <button data-spatial="bypass" type="button">Directo</button>
+        </div>
+      </div>
+
+      <div class="hp-block">
+        <span class="mini-title">Presets Base</span>
+        <div class="mini-presets-grid" id="mini-builtin">
+          <button class="mini-preset-btn" data-profile="game" type="button">Juego</button>
+          <button class="mini-preset-btn" data-profile="movie" type="button">Película</button>
+          <button class="mini-preset-btn" data-profile="music" type="button">Música</button>
+          <button class="mini-preset-btn" data-profile="voice" type="button">Voz</button>
+        </div>
+      </div>
+
+      <div class="hp-block">
+        <span class="mini-title">Tus Presets Guardados</span>
+        <div class="mini-saved-wrap" id="mini-saved-list"></div>
+      </div>
+
+      <div class="mini-footer">
+        <button id="mini-open-main" class="accent-btn" type="button">Abrir Panel</button>
+        <button id="mini-quit" class="danger-btn" type="button">Salir</button>
+      </div>
+    </div>
+  </body>
+</html>

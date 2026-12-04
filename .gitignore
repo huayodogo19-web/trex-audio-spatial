@@ -1,0 +1,9 @@
+node_modules/
+src-tauri/target/
+*.log
+
+# Build artifacts
+release/
+*.deb
+*.AppImage
+*.tar.gz

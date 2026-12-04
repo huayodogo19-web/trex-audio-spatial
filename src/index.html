@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>T-REX AUDIO SPATIAL Snapshot 1.0</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="main.js" defer></script>
+  </head>
+  <body class="main-body">
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <div class="logo-ring"><span id="logo-mode">7.1</span></div>
+          <div>
+            <h1>T-REX AUDIO SPATIAL <span class="ver-tag">Snapshot 1.0</span></h1>
+            <p class="subtitle" id="status-text">PipeWire 48 kHz · Motor Espacial Activo</p>
+          </div>
+        </div>
+
+        <nav class="tabs-nav" id="tabs-nav">
+          <button class="tab-btn" data-tab="media" type="button">Multimedia</button>
+          <button class="tab-btn active" data-tab="general" type="button">General</button>
+          <button class="tab-btn" data-tab="expert" type="button">Experto Pro</button>
+          <button class="tab-btn" data-tab="test" type="button">Pruebas 360°</button>
+          <button class="tab-btn" data-tab="themes" type="button">Configuración y Temas</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <div id="clip-meter" class="clip-meter" title="Indicador de saturación (Clipping) del motor DSP">
+            <span class="clip-dot"></span>
+            <span id="clip-label">OK</span>
+          </div>
+          <button id="master-btn" class="power-btn active" type="button">
+            <span class="dot"></span>
+            <span id="master-label">ENCENDIDO</span>
+          </button>
+          <button id="quit-btn" class="icon-quit-btn" title="Cerrar por completo (salir del segundo plano)" type="button">⏻</button>
+        </div>
+      </header>
+
+      <!-- PESTAÑA 0: MULTIMEDIA -->
+      <main id="tab-media" class="tab-view">
+        <section class="panel media-hero-panel">
+          <div class="section-head">
+            <h2>Gestor Multimedia</h2>
+            <div class="media-badges">
+              <span class="pill subtle" id="media-player-pill">MPRIS</span>
+              <span class="pill" id="media-status-pill">SIN REPRODUCTOR</span>
+            </div>
+          </div>
+
+          <div class="media-routing-bar">
+            <label class="media-route-field">
+              <span>Reproductor</span>
+              <select id="media-player-select">
+                <option value="">Automático</option>
+              </select>
+            </label>
+            <label class="media-route-field">
+              <span>Salida de Audio</span>
+              <select id="audio-output-select">
+                <option value="">Cargando salidas...</option>
+              </select>
+            </label>
+            <button id="refresh-audio-out-btn" class="ghost-btn route-refresh-btn" title="Actualizar dispositivos" type="button">↻</button>
+          </div>
+
+          <div class="media-hero">
+            <div class="media-art-wrap" id="media-art-wrap">
+              <img id="media-art-img" class="hidden" alt="Portada" />
+              <div class="media-art-fallback" id="media-art-fallback">♫</div>
+            </div>
+
+            <div class="media-meta-col">
+              <div class="media-track-info">
+                <h3 id="media-title">Sin reproducción activa</h3>
+                <p id="media-artist">Abre Spotify, YouTube o tu reproductor multimedia</p>
+              </div>
+
+              <div class="media-progress-box">
+                <input id="media-seek-slider" type="range" min="0" max="100" step="1" value="0" disabled />
+                <div class="media-time-row">
+                  <span id="media-time-cur">0:00</span>
+                  <span id="media-time-tot">0:00</span>
+                </div>
+              </div>
+
+              <div class="media-controls-row">
+                <button id="media-prev-btn" class="media-ctl-btn" title="Anterior" type="button">⏮</button>
+                <button id="media-play-btn" class="media-ctl-btn primary" title="Reproducir / Pausar" type="button">▶</button>
+                <button id="media-next-btn" class="media-ctl-btn" title="Siguiente" type="button">⏭</button>
+              </div>
+
+              <div class="media-vol-box">
+                <div class="intensity-labels">
+                  <span>Volumen del Sistema</span>
+                  <strong id="media-vol-val">100%</strong>
+                </div>
+                <div class="media-vol-row">
+                  <button id="media-mute-btn" class="media-mute-btn" title="Silenciar / Activar sonido" type="button">🔊</button>
+                  <input id="media-vol-slider" type="range" min="0" max="150" step="1" value="100" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel media-vis-panel">
+          <div class="section-head">
+            <h2>Visualizador de Espectro en Vivo</h2>
+            <div class="vis-style-bar" id="vis-style-bar">
+              <button class="vis-style-btn active" data-vis-style="bars" type="button">Barras</button>
+              <button class="vis-style-btn" data-vis-style="mirror" type="button">Espejo</button>
+              <button class="vis-style-btn" data-vis-style="wave" type="button">Onda</button>
+              <button class="vis-style-btn" data-vis-style="led" type="button">LED</button>
+              <button class="vis-style-btn" data-vis-style="radial" type="button">Orbital</button>
+              <button class="vis-style-btn" data-vis-style="dots" type="button">Puntos</button>
+              <button id="vis-focus-btn" class="vis-focus-btn" title="Modo Enfoque / Ambiente (Esc para salir)" type="button">⛶ Enfoque</button>
+            </div>
+          </div>
+
+          <div class="focus-hud hidden" id="focus-hud">
+            <div class="focus-track">
+              <img id="focus-art-img" class="hidden" alt="Portada" />
+              <div class="focus-art-fallback" id="focus-art-fallback">♫</div>
+              <div class="focus-meta">
+                <strong id="focus-title">Sin reproducción activa</strong>
+                <span id="focus-artist">Modo Ambiente</span>
+              </div>
+            </div>
+            <div class="focus-controls">
+              <button id="focus-prev-btn" class="media-ctl-btn" title="Anterior" type="button">⏮</button>
+              <button id="focus-play-btn" class="media-ctl-btn primary" title="Reproducir / Pausar" type="button">▶</button>
+              <button id="focus-next-btn" class="media-ctl-btn" title="Siguiente" type="button">⏭</button>
+              <button id="focus-exit-btn" class="ghost-btn" type="button">Salir</button>
+            </div>
+          </div>
+
+          <div class="media-vis-stage">
+            <canvas id="media-vis-canvas" width="920" height="220"></canvas>
+          </div>
+
+          <div class="vis-tweaks-row">
+            <div class="vis-tweak-group">
+              <span class="vis-tweak-label">Color</span>
+              <div class="vis-color-pills" id="vis-color-pills">
+                <button class="vis-mini-btn active" data-vis-color="theme" type="button">Tema</button>
+                <button class="vis-mini-btn" data-vis-color="cyber" type="button">Dual Neón</button>
+                <button class="vis-mini-btn" data-vis-color="rainbow" type="button">Espectro</button>
+                <button class="vis-mini-btn" data-vis-color="cover" type="button">Carátula</button>
+              </div>
+            </div>
+
+            <div class="vis-tweak-slider">
+              <div class="vis-tweak-head">
+                <span>Sensibilidad</span>
+                <strong id="vis-sens-val">1.0x</strong>
+              </div>
+              <input id="vis-sens-slider" type="range" min="50" max="250" step="10" value="100" />
+            </div>
+
+            <div class="vis-tweak-slider">
+              <div class="vis-tweak-head">
+                <span>Suavizado</span>
+                <strong id="vis-smooth-val">55%</strong>
+              </div>
+              <input id="vis-smooth-slider" type="range" min="10" max="90" step="5" value="55" />
+            </div>
+
+            <label class="vis-peaks-toggle">
+              <input id="vis-peaks-check" type="checkbox" checked />
+              <span>Picos</span>
+            </label>
+          </div>
+        </section>
+      </main>
+
+      <!-- PESTAÑA 1: GENERAL -->
+      <main id="tab-general" class="tab-view active">
+        <section class="panel">
+          <div class="section-head">
+            <h2>Presets de Sonido</h2>
+            <span class="pill" id="active-profile-pill">MÚSICA</span>
+          </div>
+          <div class="profiles-grid">
+            <button class="profile-card" data-profile="game" type="button">
+              <strong>Juego</strong>
+              <span>7.1 preciso + pasos</span>
+            </button>
+            <button class="profile-card" data-profile="movie" type="button">
+              <strong>Película</strong>
+              <span>5.1 + diálogo + nivel</span>
+            </button>
+            <button class="profile-card" data-profile="music" type="button">
+              <strong>Música</strong>
+              <span>2.1 amplio + cuerpo</span>
+            </button>
+            <button class="profile-card" data-profile="voice" type="button">
+              <strong>Voz</strong>
+              <span>Claridad vocal</span>
+            </button>
+            <button class="profile-card" data-profile="custom" type="button">
+              <strong>Personal</strong>
+              <span>Ajuste manual</span>
+            </button>
+          </div>
+
+          <div class="saved-bar">
+            <div class="save-form">
+              <input
+                id="profile-name-input"
+                type="text"
+                maxlength="28"
+                placeholder="Ingresar nombre de preset"
+              />
+              <button id="save-profile-btn" class="accent-btn" type="button">Guardar Preset</button>
+            </div>
+            <div class="saved-list" id="saved-profiles-list"></div>
+          </div>
+        </section>
+
+        <section class="controls-row">
+          <div class="panel stack-panel">
+            <div class="section-head">
+              <h2>Modo Espacial</h2>
+              <span class="pill subtle" id="intensity-pill">Intensidad: 70%</span>
+            </div>
+            <div class="segmented four" id="spatial-segmented">
+              <button data-spatial="surround71" type="button">7.1</button>
+              <button data-spatial="surround51" type="button">5.1</button>
+              <button data-spatial="stereo21" type="button">2.1</button>
+              <button data-spatial="bypass" type="button">Directo</button>
+            </div>
+
+            <div class="intensity-row">
+              <div class="intensity-labels">
+                <span>Intensidad / Expansión</span>
+                <span>Sutil · Medio · Envolvente</span>
+              </div>
+              <input id="intensity-slider" type="range" min="0" max="100" step="1" value="70" />
+            </div>
+
+            <div class="hp-block">
+              <span class="mini-title">Tipo de Audífonos</span>
+              <div class="segmented two" id="headphone-segmented">
+                <button data-hp="overear" type="button">Diadema (Over-Ear)</button>
+                <button data-hp="inear" type="button">In-Ear (IEM)</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel switches-panel">
+            <div class="section-head">
+              <h2>Mejoras Dinámicas y Salida</h2>
+              <span class="pill subtle" id="master-vol-pill">0.0 dB</span>
+            </div>
+            <label class="switch-row">
+              <div>
+                <strong>Volumen Bajo (Loudness)</strong>
+                <span>Mantiene graves y brillo a bajo volumen</span>
+              </div>
+              <input type="checkbox" id="toggle-loudness" />
+            </label>
+            <label class="switch-row">
+              <div>
+                <strong>Realce de Diálogos</strong>
+                <span>Claridad vocal en 2.4 kHz</span>
+              </div>
+              <input type="checkbox" id="toggle-dialogue" />
+            </label>
+            <label class="switch-row">
+              <div>
+                <strong>Nivelador de Volumen</strong>
+                <span>Control dinámico suave sin saltos bruscos</span>
+              </div>
+              <input type="checkbox" id="toggle-leveler" />
+            </label>
+            <div class="intensity-row">
+              <div class="intensity-labels">
+                <span>Volumen Maestro (Post-DSP)</span>
+                <span>-36 dB · 0 dB · +6 dB</span>
+              </div>
+              <input id="master-vol-slider" type="range" min="-36" max="6" step="0.5" value="0" />
+            </div>
+          </div>
+        </section>
+
+        <section class="panel eq-panel">
+          <div class="section-head">
+            <div class="eq-title-group">
+              <h2>Ecualizador de 10 Bandas</h2>
+              <span class="pill subtle" id="preamp-pill">Auto-Preamp: 0.0 dB</span>
+              <span class="pill warn hidden" id="peq-active-badge">EQ Paramétrico Pro activo</span>
+            </div>
+            <div class="eq-actions">
+              <label class="mini-check">
+                <input type="checkbox" id="toggle-preamp" />
+                <span>Auto-Preamp</span>
+              </label>
+              <label class="mini-check">
+                <input type="checkbox" id="toggle-eq" />
+                <span>EQ Activo</span>
+              </label>
+              <button id="reset-eq-btn" class="ghost-btn" type="button">Plano</button>
+            </div>
+          </div>
+
+          <div class="curve-box">
+            <svg id="eq-svg" viewBox="0 0 1000 100" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="eqFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop id="eq-grad-top" offset="0%" stop-color="#ff1e38" stop-opacity="0.38" />
+                  <stop id="eq-grad-bot" offset="100%" stop-color="#ff1e38" stop-opacity="0.0" />
+                </linearGradient>
+              </defs>
+              <line x1="0" y1="50" x2="1000" y2="50" class="zero-line" />
+              <path id="eq-area" fill="url(#eqFill)" />
+              <path id="eq-line" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" />
+              <g id="eq-dots"></g>
+            </svg>
+          </div>
+
+          <div class="sliders-grid" id="sliders-grid"></div>
+        </section>
+      </main>
+
+      <!-- PESTAÑA 2: EXPERTO PRO -->
+      <main id="tab-expert" class="tab-view">
+        <section class="panel">
+          <div class="section-head">
+            <div class="eq-title-group">
+              <h2>Ecualizador Paramétrico Pro (hasta 32 puntos)</h2>
+              <span class="pill subtle" id="peq-count-pill">5 bandas</span>
+            </div>
+            <div class="eq-actions">
+              <div class="segmented two compact" id="eq-mode-segmented">
+                <button data-eqmode="graphic10" type="button">10 Bandas</button>
+                <button data-eqmode="parametric" type="button">Paramétrico Pro</button>
+              </div>
+              <button id="add-peq-btn" class="accent-btn" type="button">+ Punto</button>
+              <button id="copy-10-to-peq-btn" class="ghost-btn" type="button">Importar 10B</button>
+              <button id="import-autoeq-btn" class="ghost-btn" type="button">Importar AutoEQ</button>
+              <input id="autoeq-file-input" type="file" accept=".txt,text/plain" class="hidden" />
+              <button id="reset-peq-btn" class="ghost-btn" type="button">Reset</button>
+            </div>
+          </div>
+
+          <p class="hint-line">
+            Haz clic en la gráfica para añadir un punto, arrastra cualquier nodo para mover Frecuencia/Ganancia y usa la rueda del mouse para ajustar Q.
+          </p>
+
+          <div class="peq-canvas-box">
+            <svg id="peq-svg" viewBox="0 0 1000 220">
+              <defs>
+                <linearGradient id="peqFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop id="peq-grad-top" offset="0%" stop-color="#ff1e38" stop-opacity="0.32" />
+                  <stop id="peq-grad-bot" offset="100%" stop-color="#ff1e38" stop-opacity="0.02" />
+                </linearGradient>
+              </defs>
+              <g id="peq-grid"></g>
+              <path id="peq-area" fill="url(#peqFill)" />
+              <path id="peq-curve" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" />
+              <g id="peq-nodes"></g>
+            </svg>
+          </div>
+
+          <div class="peq-inspector" id="peq-inspector">
+            <div class="insp-field">
+              <label>Filtro</label>
+              <select id="peq-type">
+                <option value="peaking">Peaking (Campana)</option>
+                <option value="lowshelf">Low Shelf (Graves)</option>
+                <option value="highshelf">High Shelf (Agudos)</option>
+                <option value="lowpass">Low Pass (Corte Agudos)</option>
+                <option value="highpass">High Pass (Corte Graves)</option>
+              </select>
+            </div>
+            <div class="insp-field">
+              <label>Frecuencia: <strong id="peq-freq-val">1000 Hz</strong></label>
+              <input id="peq-freq" type="range" min="0" max="1000" step="1" value="566" />
+            </div>
+            <div class="insp-field">
+              <label>Ganancia: <strong id="peq-gain-val">0.0 dB</strong></label>
+              <input id="peq-gain" type="range" min="-18" max="18" step="0.2" value="0" />
+            </div>
+            <div class="insp-field">
+              <label>Factor Q: <strong id="peq-q-val">1.40</strong></label>
+              <input id="peq-q" type="range" min="0.2" max="12" step="0.05" value="1.4" />
+            </div>
+            <div class="insp-actions">
+              <label class="mini-check">
+                <input type="checkbox" id="peq-enabled" checked />
+                <span>Activo</span>
+              </label>
+              <button id="peq-delete-btn" class="danger-btn" type="button">Borrar</button>
+            </div>
+          </div>
+
+          <div class="peq-chips" id="peq-chips"></div>
+        </section>
+
+        <section class="panel">
+          <div class="section-head">
+            <h2>Guardar Preset Pro</h2>
+          </div>
+          <div class="saved-bar compact">
+            <div class="save-form">
+              <input
+                id="pro-profile-name-input"
+                type="text"
+                maxlength="28"
+                placeholder="Ingresar nombre de preset"
+              />
+              <button id="pro-save-profile-btn" class="accent-btn" type="button">Guardar Preset</button>
+            </div>
+            <div class="saved-list" id="pro-saved-profiles-list"></div>
+          </div>
+        </section>
+
+        <section class="controls-row">
+          <div class="panel stack-panel">
+            <div class="section-head">
+              <h2>Calibración de Escena Virtual 7.1</h2>
+              <button id="reset-speakers-btn" class="ghost-btn" type="button">Restaurar 7.1</button>
+            </div>
+            <div class="speakers-mixer" id="speakers-mixer"></div>
+          </div>
+
+          <div class="panel stack-panel">
+            <div class="section-head">
+              <h2>Acústica de Sala y Perfil Espacial (.sofa)</h2>
+              <span class="pill subtle" id="room-pill">Sala: 35%</span>
+            </div>
+            <div class="intensity-row">
+              <div class="intensity-labels">
+                <span>Tamaño de Sala / Reflexión Trasera</span>
+                <span>Seco · Estudio · Cine</span>
+              </div>
+              <input id="room-slider" type="range" min="0" max="100" step="1" value="35" />
+            </div>
+
+            <div class="angles-grid" id="angles-grid"></div>
+
+            <div class="sofa-block">
+              <span class="mini-title">Ruta de archivo espacial personalizado (.sofa)</span>
+              <div class="save-form">
+                <input
+                  id="sofa-path-input"
+                  type="text"
+                  placeholder="Vacío = perfil automático del motor"
+                />
+                <button id="apply-sofa-btn" class="accent-btn" type="button">Aplicar</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- PESTAÑA 3: PRUEBAS 360° -->
+      <main id="tab-test" class="tab-view">
+        <section class="test-layout">
+          <div class="panel radar-panel">
+            <div class="section-head">
+              <h2>Radar Envolvente 7.1 / 360°</h2>
+              <span class="pill" id="test-status-pill">DETENIDO</span>
+            </div>
+
+            <div class="radar-stage" id="radar-stage">
+              <div class="radar-ring outer"></div>
+              <div class="radar-ring inner"></div>
+              <div class="radar-cross-h"></div>
+              <div class="radar-cross-v"></div>
+              <div class="radar-head" title="Oyente"><span>OYENTE</span></div>
+              <div class="orbit-dot hidden" id="orbit-dot"></div>
+
+              <button class="spk-node" data-ch="2" style="left:50%;top:11%;" type="button">FC<small>0°</small></button>
+              <button class="spk-node" data-ch="0" style="left:26%;top:18%;" type="button">FL<small>-30°</small></button>
+              <button class="spk-node" data-ch="1" style="left:74%;top:18%;" type="button">FR<small>+30°</small></button>
+              <button class="spk-node" data-ch="6" style="left:11%;top:50%;" type="button">SL<small>-90°</small></button>
+              <button class="spk-node" data-ch="7" style="left:89%;top:50%;" type="button">SR<small>+90°</small></button>
+              <button class="spk-node" data-ch="4" style="left:22%;top:82%;" type="button">RL<small>-135°</small></button>
+              <button class="spk-node" data-ch="5" style="left:78%;top:82%;" type="button">RR<small>+135°</small></button>
+              <button class="spk-node lfe" data-ch="3" style="left:50%;top:89%;" type="button">LFE<small>.1 Sub</small></button>
+            </div>
+          </div>
+
+          <div class="panel stack-panel">
+            <div class="section-head">
+              <h2>Generador Interno de Pruebas</h2>
+            </div>
+
+            <div class="test-btn-row">
+              <button id="orbit-btn" class="accent-btn big" type="button">Iniciar Órbita 360°</button>
+              <button id="stop-test-btn" class="danger-btn big" type="button">Detener</button>
+            </div>
+
+            <div class="hp-block">
+              <span class="mini-title">Señal de Prueba</span>
+              <div class="segmented three" id="test-signal-segmented">
+                <button data-sig="beep" class="active" type="button">Beep</button>
+                <button data-sig="pulse" type="button">Pulso Suave</button>
+                <button data-sig="subbass" type="button">Sub 55 Hz</button>
+              </div>
+            </div>
+
+            <div class="intensity-row">
+              <div class="intensity-labels">
+                <span id="test-gain-label">Volumen de Beep</span>
+                <span id="test-gain-pill">28%</span>
+              </div>
+              <input id="test-gain-slider" type="range" min="0" max="100" step="1" value="28" />
+            </div>
+
+            <div class="hp-block">
+              <span class="mini-title">Comparación Rápida A/B en Vivo</span>
+              <div class="segmented four" id="test-spatial-segmented">
+                <button data-spatial="surround71" type="button">7.1</button>
+                <button data-spatial="surround51" type="button">5.1</button>
+                <button data-spatial="stereo21" type="button">2.1</button>
+                <button data-spatial="bypass" type="button">Directo</button>
+              </div>
+            </div>
+
+            <p class="hint-line">
+              Haz clic en cualquier parlante del radar para probar cada dirección con un <strong>Beep</strong> cálido y sin estridencia. El deslizador guarda un volumen independiente para <strong>Beep</strong>, <strong>Pulso Suave</strong> y <strong>Sub 55 Hz</strong>.
+            </p>
+          </div>
+        </section>
+      </main>
+
+      <!-- PESTAÑA 4: TEMAS ESTILO KDE -->
+      <main id="tab-themes" class="tab-view">
+        <section class="panel">
+          <div class="section-head">
+            <h2>Configuración del Sistema</h2>
+            <span class="pill subtle" id="autostart-pill">DESACTIVADO</span>
+          </div>
+          <label class="switch-row">
+            <div>
+              <strong>Abrir al iniciar sesión</strong>
+              <span>Inicia T-REX AUDIO SPATIAL automáticamente al encender el equipo</span>
+            </div>
+            <input type="checkbox" id="toggle-autostart" />
+          </label>
+        </section>
+        <section class="panel">
+          <div class="section-head">
+            <h2>Idioma de la Interfaz</h2>
+            <span class="pill subtle" id="lang-active-pill">ESPAÑOL</span>
+          </div>
+          <div class="segmented two" id="lang-segmented">
+            <button data-lang="es" type="button">Español</button>
+            <button data-lang="en" type="button">English</button>
+          </div>
+        </section>
+
+        <section class="panel" id="dyn-theme-panel">
+          <div class="section-head">
+            <h2>Tema Dinámico por Carátula</h2>
+            <div class="dyn-theme-status">
+              <span class="dyn-theme-swatch" id="dyn-theme-swatch"></span>
+              <span class="pill subtle" id="dyn-theme-pill">DESACTIVADO</span>
+            </div>
+          </div>
+          <label class="switch-row">
+            <div>
+              <strong>Adaptar tema a la carátula actual</strong>
+              <span>Ajusta automáticamente acento neón, brillo y bordes según lo que estés escuchando</span>
+            </div>
+            <input type="checkbox" id="vis-dyn-ui-check" />
+          </label>
+        </section>
+
+        <section class="panel">
+          <div class="section-head">
+            <h2>Estilos Predefinidos</h2>
+            <button id="reset-theme-btn" class="ghost-btn" type="button">Restaurar Tron Rojo</button>
+          </div>
+          <div class="theme-presets-grid" id="theme-presets-grid"></div>
+        </section>
+
+        <section class="panel stack-panel">
+          <div class="section-head">
+            <h2>Personalización Avanzada de Ventana y Transparencia</h2>
+            <span class="pill subtle" id="theme-active-pill">TRON ROJO</span>
+          </div>
+
+          <div class="color-pickers-grid">
+            <label class="color-field">
+              <span>Acento / Neón</span>
+              <input type="color" id="th-accent" value="#ff1e38" />
+            </label>
+            <label class="color-field">
+              <span>Fondo Ventana</span>
+              <input type="color" id="th-bg" value="#050508" />
+            </label>
+            <label class="color-field">
+              <span>Fondo Paneles</span>
+              <input type="color" id="th-panel" value="#0d090c" />
+            </label>
+            <label class="color-field">
+              <span>Bordes</span>
+              <input type="color" id="th-border" value="#3d121a" />
+            </label>
+            <label class="color-field">
+              <span>Texto Principal</span>
+              <input type="color" id="th-text" value="#f8fafc" />
+            </label>
+          </div>
+
+          <div class="sliders-theme-grid">
+            <div class="intensity-row">
+              <div class="intensity-labels">
+                <span>Opacidad de Ventana (Transparencia)</span>
+                <strong id="th-win-op-val">94%</strong>
+              </div>
+              <input id="th-win-op" type="range" min="25" max="100" step="1" value="94" />
+            </div>
+
+            <div class="intensity-row">
+              <div class="intensity-labels">
+                <span>Opacidad de Paneles</span>
+                <strong id="th-pan-op-val">88%</strong>
+              </div>
+              <input id="th-pan-op" type="range" min="20" max="100" step="1" value="88" />
+            </div>
+
+            <div class="intensity-row">
+              <div class="intensity-labels">
+                <span>Intensidad de Brillo Neón</span>
+                <strong id="th-glow-val">78%</strong>
+              </div>
+              <input id="th-glow" type="range" min="0" max="100" step="1" value="78" />
+            </div>
+
+            <div class="intensity-row">
+              <div class="intensity-labels">
+                <span>Redondeo de Bordes</span>
+                <strong id="th-radius-val">14 px</strong>
+              </div>
+              <input id="th-radius" type="range" min="0" max="24" step="1" value="14" />
+            </div>
+          </div>
+
+          <p class="hint-line">
+            Cerrar la ventana con la <strong>X</strong> mantiene <strong>T-REX AUDIO SPATIAL</strong> activo en segundo plano y accesible desde Waybar. Usa el botón <strong>⏻</strong> de la esquina superior derecha solo cuando quieras apagar el motor por completo.
+          </p>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,82 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "trex-audio-spatial",
+  "version": "1.0.0",
+  "identifier": "io.trex.audio-spatial",
+  "build": {
+    "frontendDist": "../src"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "T-REX AUDIO SPATIAL — Snapshot 1.0",
+        "url": "index.html",
+        "width": 1040,
+        "height": 840,
+        "minWidth": 900,
+        "minHeight": 720,
+        "transparent": false
+      },
+      {
+        "label": "mini",
+        "title": "T-REX Mini",
+        "url": "mini.html",
+        "width": 320,
+        "height": 440,
+        "resizable": false,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "visible": false,
+        "transparent": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "deb",
+      "rpm"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png"
+    ],
+    "category": "Music",
+    "shortDescription": "PipeWire 7.1 spatial audio processor and parametric EQ (Snapshot 1.0)",
+    "longDescription": "Real-time PipeWire virtual 7.1 surround sound engine with 32-band parametric EQ, AutoEQ import, and live audio spectrum visualizer.",
+    "linux": {
+      "deb": {
+        "depends": [
+          "pipewire",
+          "pipewire-pulse",
+          "wireplumber",
+          "playerctl",
+          "cava",
+          "curl"
+        ]
+      },
+      "rpm": {
+        "depends": [
+          "pipewire",
+          "pipewire-pulseaudio",
+          "wireplumber",
+          "playerctl",
+          "cava",
+          "curl"
+        ]
+      }
+    },
+    "license": "MIT",
+    "publisher": "huaydogo",
+    "copyright": "Copyright (c) 2026 huaydogo"
+  },
+  "mainBinaryName": "trex-audio-spatial"
+}
