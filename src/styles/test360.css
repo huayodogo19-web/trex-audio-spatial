@@ -1,0 +1,147 @@
+/* PRUEBAS 360 */
+.test-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.radar-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.radar-panel .section-head {
+  width: 100%;
+}
+
+.radar-stage {
+  position: relative;
+  width: 340px;
+  height: 340px;
+  margin: 8px auto 6px;
+}
+
+.radar-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px dashed rgba(var(--accent-rgb), 0.35);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.radar-ring.outer {
+  width: 274px;
+  height: 274px;
+}
+
+.radar-ring.inner {
+  width: 146px;
+  height: 146px;
+  border-style: solid;
+  border-color: var(--border);
+}
+
+.radar-cross-h,
+.radar-cross-v {
+  position: absolute;
+  background: rgba(var(--border-rgb), 0.7);
+}
+
+.radar-cross-h {
+  left: 24px;
+  right: 24px;
+  top: 50%;
+  height: 1px;
+}
+
+.radar-cross-v {
+  top: 24px;
+  bottom: 24px;
+  left: 50%;
+  width: 1px;
+}
+
+.radar-head {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(var(--accent-rgb), 0.16) 0%, rgba(var(--bg-rgb), 0.9) 100%);
+  border: 2px solid var(--border);
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--muted);
+  letter-spacing: 0.6px;
+}
+
+.orbit-dot {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 18px var(--accent), 0 0 6px #ffffff;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.spk-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 54px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: rgba(var(--bg-rgb), 0.78);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 800;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 3;
+  transition: 0.15s ease;
+}
+
+.spk-node small {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.spk-node:hover {
+  border-color: var(--accent);
+}
+
+.spk-node.active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 0 var(--glow-px) rgba(var(--accent-rgb), var(--glow-alpha));
+}
+
+.spk-node.active small {
+  color: var(--on-accent);
+}
+
+.spk-node.lfe {
+  width: 66px;
+  height: 36px;
+}
+
+.test-btn-row {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 8px;
+}
+

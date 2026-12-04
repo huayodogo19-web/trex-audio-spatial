@@ -1,0 +1,125 @@
+/* MINI VENTANA WAYBAR */
+body.mini-body {
+  padding: 6px;
+  overflow: hidden;
+}
+
+.mini-shell {
+  width: 100%;
+  min-height: calc(100vh - 12px);
+  background:
+    radial-gradient(circle at top right, rgba(var(--accent-rgb), 0.22) 0%, transparent 55%),
+    rgba(var(--bg-rgb), var(--win-opacity));
+  border: 1.5px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 0 var(--glow-px) rgba(var(--accent-rgb), var(--glow-alpha));
+}
+
+.mini-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.mini-brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+
+.mini-close {
+  border: 1px solid var(--border);
+  background: rgba(var(--panel-rgb), var(--panel-opacity));
+  color: var(--muted);
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.mini-close:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.mini-power {
+  width: 100%;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: rgba(var(--panel-rgb), var(--panel-opacity));
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.mini-power.active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 0 var(--glow-px) rgba(var(--accent-rgb), var(--glow-alpha));
+}
+
+.mini-presets-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.mini-preset-btn {
+  padding: 7px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: rgba(var(--panel-rgb), var(--panel-opacity));
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mini-preset-btn:hover {
+  border-color: var(--accent);
+}
+
+.mini-preset-btn.active {
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.24);
+  color: var(--text);
+  box-shadow: 0 0 10px rgba(var(--accent-rgb), var(--glow-alpha));
+}
+
+.mini-saved-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 92px;
+  overflow-y: auto;
+}
+
+.mini-footer {
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: 1.5fr 0.7fr;
+  gap: 6px;
+}
+
+
