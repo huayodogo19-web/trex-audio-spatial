@@ -26,13 +26,13 @@ Procesador de audio espacial y DSP en tiempo real para Linux sobre **PipeWire**,
 ## Capturas de pantalla
 
 ### Vista General (Presets, Modo Espacial 2.1, Mejoras Dinamicas y Ecualizador de 10 Bandas)
-![T-Rex Audio Spatial - Vista General](docs/screenshots/261205_14h47m15s_screenshot.jpg)
+![T-Rex Audio Spatial - Vista General](docs/screenshots/261205_14h47m15s_screenshot.png)
 
 ### Pruebas 360° (Radar Envolvente 7.1 y Generador Interno de Pruebas)
-![T-Rex Audio Spatial - Pruebas 360](docs/screenshots/261205_14h49m41s_screenshot.jpg)
+![T-Rex Audio Spatial - Pruebas 360](docs/screenshots/261205_14h49m41s_screenshot.png)
 
 ### Configuracion y Temas (Inicio Automatico, Idioma y Estilos Predefinidos)
-![T-Rex Audio Spatial - Configuracion y Temas](docs/screenshots/261205_14h50m05s_screenshot.jpg)
+![T-Rex Audio Spatial - Configuracion y Temas](docs/screenshots/261205_14h50m05s_screenshot.png)
 
 ## Arquitectura modular
 - `src-tauri/src/`: backend Rust en 7 modulos (`state`, `ipc`, `autostart`, `media`, `outputs`, `visualizer`, `commands`) + motor `dsp/` y nodo `pw_node.rs`.
@@ -62,3 +62,25 @@ Si este software te resulta util y quieres apoyar su desarrollo independiente, p
 - **Ko-fi:** [https://ko-fi.com/huaydog19](https://ko-fi.com/huaydog19)
 
 > Las donaciones son estrictamente voluntarias y no constituyen una compra comercial, soporte garantizado ni garantia adicional (ver [DISCLAIMER.md](DISCLAIMER.md)).
+
+## Familia DSP y descarga oficial
+
+| Proyecto | Plataforma | Enfoque | Release |
+|---|---|---|---|
+| **T-Rex Audio Spatial** | Linux (`PipeWire`) | Completo: transparencia, temas dinamicos, multimedia y CAVA | [v1.0.0](https://github.com/huayodogo19-web/trex-audio-spatial/releases/tag/v1.0.0) |
+| **Carnotaurus Audio** | Linux (`PipeWire`) | Ligero: interfaz solida, bajo consumo, sin CAVA | [v1.0.0](https://github.com/huayodogo19-web/carnotaurus-audio/releases/tag/v1.0.0) |
+| **Raptor Spatial Audio** | Android | 100% offline, sin permiso `INTERNET`, `allowBackup=false` | [v1.0.0-snapshot.2](https://github.com/huayodogo19-web/raptor-spatial-audio/releases/tag/v1.0.0-snapshot.2) |
+
+### Verificar integridad (`SHA256SUMS.txt`)
+
+Descarga tu paquete y `SHA256SUMS.txt` desde **Releases** y verifica antes de instalar:
+
+```bash
+sha256sum -c SHA256SUMS.txt
+```
+
+### Instalacion en Linux
+
+- **Arch / CachyOS / EndeavourOS (`.pkg.tar.zst`):** `sudo pacman -U trex-audio-spatial-1.0.0-1-x86_64.pkg.tar.zst`
+- **Debian / Ubuntu / Mint (`.deb`):** `sudo apt install ./trex-audio-spatial_1.0.0_amd64.deb`
+- **Fedora / openSUSE (`.rpm`):** `sudo dnf install ./trex-audio-spatial-1.0.0-1.x86_64.rpm`
