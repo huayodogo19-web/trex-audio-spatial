@@ -23,6 +23,17 @@ Procesador de audio espacial y DSP en tiempo real para Linux sobre **PipeWire**,
 > **¿Tu equipo no cumple estos requisitos o prefieres una interfaz mas ligera?**
 > Usa [**Carnotaurus Audio**](https://github.com/huayodogo19-web/carnotaurus-audio): mantiene el mismo motor DSP espacial sobre PipeWire, pero con interfaz solida, sin visualizador CAVA ni sobrecarga grafica. Es la opcion recomendada para equipos modestos (CPU de bajo consumo o 4 GB de RAM) o si buscas una experiencia directa sin efectos visuales.
 
+## Capturas de pantalla
+
+### Vista General (Presets, Modo Espacial 2.1, Mejoras Dinamicas y Ecualizador de 10 Bandas)
+![T-Rex Audio Spatial - Vista General](docs/screenshots/261205_14h47m15s_screenshot.jpg)
+
+### Pruebas 360° (Radar Envolvente 7.1 y Generador Interno de Pruebas)
+![T-Rex Audio Spatial - Pruebas 360](docs/screenshots/261205_14h49m41s_screenshot.jpg)
+
+### Configuracion y Temas (Inicio Automatico, Idioma y Estilos Predefinidos)
+![T-Rex Audio Spatial - Configuracion y Temas](docs/screenshots/261205_14h50m05s_screenshot.jpg)
+
 ## Arquitectura modular
 - `src-tauri/src/`: backend Rust en 7 modulos (`state`, `ipc`, `autostart`, `media`, `outputs`, `visualizer`, `commands`) + motor `dsp/` y nodo `pw_node.rs`.
 - `src/js/`: 10 modulos ES nativos sin bundler.
