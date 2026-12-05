@@ -103,9 +103,24 @@ pub(crate) fn resolve_art_url(raw: &str, cache: &Mutex<(String, String)>) -> Str
                 }
             }
         }
-    } else if trimmed.starts_with("http://") || trimmed.starts_with("https://") {
+    } else if (trimmed.starts_with("http://") || trimmed.starts_with("https://"))
+        && trimmed.len() <= 2048
+        && !trimmed.chars().any(|c| c.is_control() || c.is_whitespace())
+    {
         if let Ok(out) = Command::new("curl")
-            .args(["-fsSL", "--max-time", "3", "--max-filesize", "3145728", trimmed])
+            .args([
+                "-fsSL",
+                "--proto",
+                "=http,https",
+                "--max-redirs",
+                "3",
+                "--max-time",
+                "3",
+                "--max-filesize",
+                "3145728",
+                "--",
+                trimmed,
+            ])
             .output()
         {
             if out.status.success() && !out.stdout.is_empty() {
@@ -273,7 +288,7 @@ pub fn media_control(state: State<AppState>, action: String) -> MediaState {
     };
     if let Some(cmd) = arg {
         let mut c = Command::new("playerctl");
-        if !sel.is_empty() {
+        if is_safe_player_name(&sel) {
             c.args(["-p", &sel]);
         }
         let _ = c.arg(cmd).status();
@@ -287,7 +302,7 @@ pub fn media_seek(state: State<AppState>, seconds: f64) -> MediaState {
     let sel = state.selected_player.lock().unwrap().clone();
     let target = seconds.max(0.0);
     let mut c = Command::new("playerctl");
-    if !sel.is_empty() {
+    if is_safe_player_name(&sel) {
         c.args(["-p", &sel]);
     }
     let _ = c.args(["position", &format!("{:.2}", target)]).status();
@@ -321,4 +336,11 @@ pub fn toggle_system_mute(state: State<AppState>) -> MediaState {
         .status();
     let sel = state.selected_player.lock().unwrap().clone();
     query_media_state(&sel, &state.art_cache)
+}
+
+fn is_safe_player_name(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 128
+        && !s.starts_with("-")
+        && s.chars().all(|c| c.is_ascii_alphanumeric() || "._-:".contains(c))
 }

@@ -207,9 +207,28 @@ pub fn reset_speakers(app: AppHandle, state: State<AppState>) -> PersistedConfig
 
 #[tauri::command]
 pub fn set_sofa_path(app: AppHandle, state: State<AppState>, path: String) -> PersistedConfig {
-    state.shared.update(|s| {
-        s.sofa_path = path.trim().to_string();
-    });
+    let trimmed = path.trim();
+    let valid = if trimmed.is_empty() {
+        true
+    } else if trimmed.len() <= 512 && trimmed.bytes().all(|b| b != 0) {
+        let p = std::path::Path::new(trimmed);
+        let no_parent = !p
+            .components()
+            .any(|c| matches!(c, std::path::Component::ParentDir));
+        let is_sofa = p
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.eq_ignore_ascii_case("sofa"))
+            .unwrap_or(false);
+        no_parent && is_sofa && p.is_file()
+    } else {
+        false
+    };
+    if valid {
+        state.shared.update(|s| {
+            s.sofa_path = trimmed.to_string();
+        });
+    }
     snapshot_save_emit(&app, &state)
 }
 

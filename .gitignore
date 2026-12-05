@@ -7,3 +7,11 @@ release/
 *.deb
 *.AppImage
 *.tar.gz
+
+# Security & build hygiene
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.secret

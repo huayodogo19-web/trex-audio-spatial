@@ -134,13 +134,22 @@ pub fn list_audio_outputs() -> AudioOutputsState {
 #[tauri::command]
 pub fn set_audio_output(sink_name: String) -> AudioOutputsState {
     let target = sink_name.trim();
-    if !target.is_empty() && !target.contains("spatial_audio") {
+    let valid_target = !target.is_empty()
+        && target.len() <= 160
+        && !target.starts_with("-")
+        && !target.contains("spatial_audio")
+        && target
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "._-:@/".contains(c));
+    if valid_target {
         let spatial_inputs = find_spatial_out_inputs();
         if !spatial_inputs.is_empty() {
             for (input_id, _) in spatial_inputs {
-                let _ = Command::new("pactl")
-                    .args(["move-sink-input", &input_id, target])
-                    .status();
+                if input_id.chars().all(|c| c.is_ascii_digit()) {
+                    let _ = Command::new("pactl")
+                        .args(["move-sink-input", &input_id, target])
+                        .status();
+                }
             }
         } else {
             let _ = Command::new("pactl")
