@@ -111,6 +111,7 @@ pub fn run() {
             commands::open_main_window,
             commands::hide_mini_window,
             commands::quit_app,
+            commands::open_project_link,
         ])
         .run(tauri::generate_context!())
         .expect("Error al ejecutar T-REX AUDIO SPATIAL");

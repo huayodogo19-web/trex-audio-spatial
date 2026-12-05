@@ -379,3 +379,20 @@ pub fn quit_app(app: AppHandle, state: State<AppState>) {
         app_clone.exit(0);
     });
 }
+
+#[tauri::command]
+pub fn open_project_link(target: String) -> Result<(), String> {
+    let url = match target.as_str() {
+        "kofi" => "https://ko-fi.com/huaydog19",
+        "repo" => "https://github.com/huayodogo19-web/trex-audio-spatial",
+        _ => return Err("Enlace no permitido".to_string()),
+    };
+    std::process::Command::new("xdg-open")
+        .arg(url)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map_err(|e| format!("No se pudo abrir el navegador: {}", e))?;
+    Ok(())
+}

@@ -132,3 +132,16 @@ invoke("get_config").then((initial) => {
   renderTestUI();
   renderV131UI();
 });
+
+const aboutKofiBtn = document.getElementById("about-kofi-btn");
+if (aboutKofiBtn) {
+  aboutKofiBtn.addEventListener("click", () => {
+    invoke("open_project_link", { target: "kofi" }).catch(() => {});
+  });
+}
+const aboutRepoBtn = document.getElementById("about-repo-btn");
+if (aboutRepoBtn) {
+  aboutRepoBtn.addEventListener("click", () => {
+    invoke("open_project_link", { target: "repo" }).catch(() => {});
+  });
+}

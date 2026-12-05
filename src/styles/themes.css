@@ -86,3 +86,40 @@
   opacity: 0.56;
 }
 
+/* ===== ACERCA DE Y APOYO KO-FI ===== */
+.about-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.about-meta {
+  font-size: 0.9rem;
+  opacity: 0.88;
+  line-height: 1.45;
+  margin: 0;
+}
+.about-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 2px;
+}
+.about-btn {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.16));
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.15s ease;
+}
+.about-btn:hover {
+  transform: translateY(-1px);
+  opacity: 0.95;
+}
+.about-kofi-btn {
+  background: var(--accent, #22c55e);
+  color: #0b0f14;
+  border-color: transparent;
+}
