@@ -8,6 +8,21 @@ Procesador de audio espacial y DSP en tiempo real para Linux sobre **PipeWire**,
 - Auto-Preamp, control de dinamica, pruebas de canales 360 grados y perfiles personalizables.
 - Gestor multimedia MPRIS, visualizador CAVA, mini-ventana para Waybar y temas dinamicos (ES/EN).
 
+## Requisitos del sistema
+
+**T-Rex Audio Spatial** incluye transparencia, temas dinamicos, gestor multimedia y visualizador en tiempo real (CAVA), por lo que requiere buena aceleracion grafica ademas del motor DSP.
+
+| Componente | Minimo | Recomendado |
+|---|---|---|
+| **Sistema operativo** | Linux 64-bit con **PipeWire** (`pipewire-pulse`) | Distro moderna (Arch/CachyOS, Fedora, Debian/Ubuntu) en Wayland o X11 |
+| **Procesador (CPU)** | Doble nucleo x86_64 (2.0 GHz+) | 4 nucleos o superior (Core i3/i5, Ryzen 3+) |
+| **Memoria RAM** | 4 GB | 8 GB o mas |
+| **Graficos** | Aceleracion grafica compatible con WebKitGTK | GPU integrada moderna o dedicada con compositor fluido |
+| **Herramientas del sistema** | `pipewire`, `wireplumber`, `pactl`, `wpctl`, `xdg-open` | + `playerctl`, `cava` y `curl` (para multimedia y visualizador) |
+
+> **¿Tu equipo no cumple estos requisitos o prefieres una interfaz mas ligera?**
+> Usa [**Carnotaurus Audio**](https://github.com/huayodogo19-web/carnotaurus-audio): mantiene el mismo motor DSP espacial sobre PipeWire, pero con interfaz solida, sin visualizador CAVA ni sobrecarga grafica. Es la opcion recomendada para equipos modestos (CPU de bajo consumo o 4 GB de RAM) o si buscas una experiencia directa sin efectos visuales.
+
 ## Arquitectura modular
 - `src-tauri/src/`: backend Rust en 7 modulos (`state`, `ipc`, `autostart`, `media`, `outputs`, `visualizer`, `commands`) + motor `dsp/` y nodo `pw_node.rs`.
 - `src/js/`: 10 modulos ES nativos sin bundler.
