@@ -1,12 +1,19 @@
 use serde::{Deserialize, Serialize};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::{Arc, Condvar, Mutex};
+use std::thread::{self, JoinHandle};
+use std::time::Duration;
 
-use super::biquad::{EqFilterType, Equalizer10Band, ParametricBand, ParametricEqualizer};
+use super::biquad::{
+    Eq10Snapshot, EqFilterType, Equalizer10Band, ParametricBand, ParametricEqualizer, PeqSnapshot,
+};
 use super::dynamics::{
     db_to_linear, DialogueEnhancer, HeadphoneTuning, LoudnessBoost, StereoLimiter, VolumeLeveler,
 };
-use super::spatial::{downmix_71_to_stereo, SpatialEngine, SpatialMode, DEFAULT_ANGLES_71, DEFAULT_SOFA_PATH};
+use super::spatial::{
+    downmix_71_to_stereo, resolve_sofa_path_str, SofaBank, SpatialEngine, SpatialMode,
+    DEFAULT_ANGLES_71, DEFAULT_SOFA_PATH,
+};
 use super::test_gen::{TestConfig, TestGenerator, TestTarget};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -238,10 +245,9 @@ impl Default for DspSettings {
     }
 }
 
-use std::sync::atomic::{AtomicBool, AtomicU32};
-
 pub struct SharedDspState {
     settings: Mutex<DspSettings>,
+    notify: Condvar,
     version: AtomicU64,
     meter_peak_bits: AtomicU32,
     meter_clipped: AtomicBool,
@@ -252,6 +258,7 @@ impl SharedDspState {
     pub fn new(initial: DspSettings) -> Self {
         Self {
             settings: Mutex::new(initial),
+            notify: Condvar::new(),
             version: AtomicU64::new(1),
             meter_peak_bits: AtomicU32::new(0),
             meter_clipped: AtomicBool::new(false),
@@ -263,7 +270,10 @@ impl SharedDspState {
         let mut guard = self.settings.lock().unwrap();
         f(&mut guard);
         self.version.fetch_add(1, Ordering::Release);
-        guard.clone()
+        let cloned = guard.clone();
+        drop(guard);
+        self.notify.notify_all();
+        cloned
     }
 
     pub fn get(&self) -> DspSettings {
@@ -274,8 +284,24 @@ impl SharedDspState {
         self.version.load(Ordering::Acquire)
     }
 
-    pub fn try_get(&self) -> Option<DspSettings> {
-        self.settings.try_lock().ok().map(|g| g.clone())
+    pub fn wait_for_change(&self, last_version: u64, timeout: Duration) -> Option<(u64, DspSettings)> {
+        let guard = self.settings.lock().unwrap();
+        let (guard, _) = self
+            .notify
+            .wait_timeout_while(guard, timeout, |_| {
+                self.version.load(Ordering::Acquire) == last_version
+            })
+            .unwrap();
+        let ver = self.version.load(Ordering::Acquire);
+        if ver != last_version {
+            Some((ver, guard.clone()))
+        } else {
+            None
+        }
+    }
+
+    pub fn wake_control(&self) {
+        self.notify.notify_all();
     }
 
     pub fn report_meter(&self, peak: f32, clipped: bool) {
@@ -303,6 +329,186 @@ impl SharedDspState {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct ScalarParams {
+    pub master_enabled: bool,
+    pub eq_mode: EqMode,
+    pub target_master_gain: f32,
+    pub test_config: TestConfig,
+    pub spatial_mode: SpatialMode,
+    pub spatial_intensity: f32,
+    pub in_ear: bool,
+    pub room_size: f32,
+    pub speaker_gains_lin: [f32; 8],
+    pub loudness_boost: bool,
+    pub dialogue_enhancer: bool,
+    pub volume_leveler: bool,
+    pub eq10: Eq10Snapshot,
+    pub peq: PeqSnapshot,
+}
+
+impl ScalarParams {
+    pub fn from_settings(sample_rate: f32, cfg: &DspSettings) -> Self {
+        let mut speaker_gains_lin = [1.0_f32; 8];
+        for (slot, &db) in speaker_gains_lin.iter_mut().zip(cfg.speaker_gains_db.iter()) {
+            *slot = db_to_linear(db.clamp(-12.0, 12.0));
+        }
+        Self {
+            master_enabled: cfg.master_enabled,
+            eq_mode: cfg.eq_mode,
+            target_master_gain: db_to_linear(cfg.master_volume_db.clamp(-36.0, 6.0)),
+            test_config: cfg.test_config,
+            spatial_mode: cfg.spatial.into(),
+            spatial_intensity: cfg.spatial_intensity.clamp(0.0, 1.0),
+            in_ear: cfg.headphone_type == HeadphoneType::InEar,
+            room_size: cfg.room_size.clamp(0.0, 1.0),
+            speaker_gains_lin,
+            loudness_boost: cfg.loudness_boost,
+            dialogue_enhancer: cfg.dialogue_enhancer,
+            volume_leveler: cfg.volume_leveler,
+            eq10: Eq10Snapshot::compute(sample_rate, cfg.eq_enabled, cfg.auto_preamp, cfg.eq_bands),
+            peq: PeqSnapshot::compute(
+                sample_rate,
+                cfg.eq_enabled,
+                cfg.auto_preamp,
+                &cfg.parametric_bands,
+            ),
+        }
+    }
+}
+
+#[allow(clippy::large_enum_variant)]
+pub enum RtUpdate {
+    Params(ScalarParams),
+    SofaBank(Option<Box<SofaBank>>),
+}
+
+pub struct ControlWorker {
+    stop: Arc<AtomicBool>,
+    shared: Arc<SharedDspState>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl ControlWorker {
+    pub fn spawn(
+        sample_rate: f32,
+        shared: Arc<SharedDspState>,
+    ) -> (
+        Self,
+        rtrb::Consumer<RtUpdate>,
+        rtrb::Producer<Box<SofaBank>>,
+    ) {
+        let (mut update_tx, update_rx) = rtrb::RingBuffer::<RtUpdate>::new(32);
+        let (recycle_tx, mut recycle_rx) = rtrb::RingBuffer::<Box<SofaBank>>::new(32);
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_flag = stop.clone();
+        let shared_bg = shared.clone();
+
+        let thread = thread::Builder::new()
+            .name("trex-dsp-ctrl".to_string())
+            .spawn(move || {
+                let mut pending_params: Option<ScalarParams> = None;
+
+                let mut last_ver = shared_bg.version();
+                let initial = shared_bg.get();
+                let init_params = ScalarParams::from_settings(sample_rate, &initial);
+                if let Err(rtrb::PushError::Full(RtUpdate::Params(p))) =
+                    update_tx.push(RtUpdate::Params(init_params))
+                {
+                    pending_params = Some(p);
+                }
+
+                let init_path = resolve_sofa_path_str(&initial.sofa_path);
+                let init_bank = SpatialEngine::build_sofa_bank(
+                    sample_rate,
+                    &init_path,
+                    &initial.speaker_angles,
+                )
+                .ok();
+                let mut loaded_path = Some(init_path);
+                let mut loaded_angles = initial.speaker_angles;
+                let mut pending_bank = Some(init_bank);
+
+                loop {
+                    while let Ok(old_bank) = recycle_rx.pop() {
+                        drop(old_bank);
+                    }
+
+                    if let Some(params) = pending_params.take()
+                        && let Err(rtrb::PushError::Full(RtUpdate::Params(p))) =
+                            update_tx.push(RtUpdate::Params(params))
+                    {
+                        pending_params = Some(p);
+                    }
+
+                    if let Some(bank) = pending_bank.take()
+                        && let Err(rtrb::PushError::Full(RtUpdate::SofaBank(b))) =
+                            update_tx.push(RtUpdate::SofaBank(bank))
+                    {
+                        pending_bank = Some(b);
+                    }
+
+                    if stop_flag.load(Ordering::Acquire) {
+                        break;
+                    }
+
+                    if let Some((ver, cfg)) =
+                        shared_bg.wait_for_change(last_ver, Duration::from_millis(50))
+                    {
+                        last_ver = ver;
+                        pending_params = Some(ScalarParams::from_settings(sample_rate, &cfg));
+
+                        let resolved = resolve_sofa_path_str(&cfg.sofa_path);
+                        let angles_changed = loaded_angles
+                            .iter()
+                            .zip(cfg.speaker_angles.iter())
+                            .any(|(a, b)| (a - b).abs() > 0.25);
+
+                        if loaded_path.as_deref() != Some(resolved.as_str()) || angles_changed {
+                            while let Ok(old_bank) = recycle_rx.pop() {
+                                drop(old_bank);
+                            }
+                            let new_bank = SpatialEngine::build_sofa_bank(
+                                sample_rate,
+                                &resolved,
+                                &cfg.speaker_angles,
+                            )
+                            .ok();
+                            loaded_path = Some(resolved);
+                            loaded_angles = cfg.speaker_angles;
+                            pending_bank = Some(new_bank);
+                        }
+                    }
+                }
+            })
+            .expect("No se pudo iniciar hilo de control DSP");
+
+        (
+            Self {
+                stop,
+                shared,
+                thread: Some(thread),
+            },
+            update_rx,
+            recycle_tx,
+        )
+    }
+
+    pub fn stop(&mut self) {
+        self.stop.store(true, Ordering::Release);
+        self.shared.wake_control();
+        if let Some(handle) = self.thread.take() {
+            let _ = handle.join();
+        }
+    }
+}
+
+impl Drop for ControlWorker {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
 pub struct DspChain {
     master_enabled: bool,
     eq_mode: EqMode,
@@ -318,13 +524,20 @@ pub struct DspChain {
     eq10: Equalizer10Band,
     peq: ParametricEqualizer,
     limiter: StereoLimiter,
-    synced_version: u64,
     block_peak: f32,
     block_clipped: bool,
 }
 
 impl DspChain {
     pub fn new(sample_rate: f32) -> Self {
+        Self::with_spatial(sample_rate, SpatialEngine::new(sample_rate, DEFAULT_SOFA_PATH))
+    }
+
+    pub fn new_rt(sample_rate: f32) -> Self {
+        Self::with_spatial(sample_rate, SpatialEngine::new_rt(sample_rate))
+    }
+
+    fn with_spatial(sample_rate: f32, spatial: SpatialEngine) -> Self {
         Self {
             master_enabled: true,
             eq_mode: EqMode::Graphic10,
@@ -332,7 +545,7 @@ impl DspChain {
             current_master_gain: 1.0,
             test_config: TestConfig::default(),
             test_gen: TestGenerator::new(sample_rate),
-            spatial: SpatialEngine::new(sample_rate, DEFAULT_SOFA_PATH),
+            spatial,
             hp_tuning: HeadphoneTuning::new(sample_rate),
             loudness: LoudnessBoost::new(sample_rate),
             dialogue: DialogueEnhancer::new(sample_rate),
@@ -340,48 +553,61 @@ impl DspChain {
             eq10: Equalizer10Band::new(sample_rate),
             peq: ParametricEqualizer::new(sample_rate),
             limiter: StereoLimiter::new(sample_rate),
-            synced_version: 0,
             block_peak: 0.0,
             block_clipped: false,
         }
     }
 
-    pub fn sync_if_needed(&mut self, shared: &SharedDspState) {
+    fn apply_scalar_params(&mut self, p: &ScalarParams) {
+        self.master_enabled = p.master_enabled;
+        self.eq_mode = p.eq_mode;
+        self.target_master_gain = p.target_master_gain;
+        self.test_config = p.test_config;
+
+        self.spatial.mode = p.spatial_mode;
+        self.spatial.intensity = p.spatial_intensity;
+        self.spatial.in_ear = p.in_ear;
+        self.spatial.room_size = p.room_size;
+        self.spatial.speaker_gains_lin = p.speaker_gains_lin;
+
+        self.hp_tuning.in_ear = p.in_ear;
+        self.loudness.enabled = p.loudness_boost;
+        self.dialogue.enabled = p.dialogue_enhancer;
+        self.leveler.enabled = p.volume_leveler;
+
+        self.eq10.apply_snapshot(&p.eq10);
+        self.peq.apply_snapshot(&p.peq);
+    }
+
+    /// Sincroniza parametros y bancos SOFA en el hilo RT sin bloqueos ni asignaciones.
+    pub fn poll_rt_updates(
+        &mut self,
+        shared: &SharedDspState,
+        rx: &mut rtrb::Consumer<RtUpdate>,
+        recycle_tx: &mut rtrb::Producer<Box<SofaBank>>,
+    ) {
         shared.report_meter(self.block_peak, self.block_clipped);
-        shared.set_sofa_loaded(self.spatial.is_sofa_loaded());
         self.block_peak = 0.0;
         self.block_clipped = false;
-        let ver = shared.version();
-        if ver == self.synced_version { return; }
-        if let Some(cfg) = shared.try_get() {
-            let is_in_ear = cfg.headphone_type == HeadphoneType::InEar;
-            self.master_enabled = cfg.master_enabled;
-            self.eq_mode = cfg.eq_mode;
-            self.target_master_gain = db_to_linear(cfg.master_volume_db.clamp(-36.0, 6.0));
-            self.test_config = cfg.test_config;
 
-            self.spatial.mode = cfg.spatial.into();
-            self.spatial.intensity = cfg.spatial_intensity.clamp(0.0, 1.0);
-            self.spatial.in_ear = is_in_ear;
-            self.spatial.room_size = cfg.room_size.clamp(0.0, 1.0);
-            self.spatial.set_speaker_gains_db(&cfg.speaker_gains_db);
-            self.spatial.reconfigure_if_needed(&cfg.sofa_path, &cfg.speaker_angles);
-
-            self.hp_tuning.in_ear = is_in_ear;
-            self.loudness.enabled = cfg.loudness_boost;
-            self.dialogue.enabled = cfg.dialogue_enhancer;
-            self.leveler.enabled = cfg.volume_leveler;
-
-            self.eq10.enabled = cfg.eq_enabled;
-            self.eq10.auto_preamp = cfg.auto_preamp;
-            self.eq10.set_all_bands(cfg.eq_bands);
-
-            self.peq.enabled = cfg.eq_enabled;
-            self.peq.auto_preamp = cfg.auto_preamp;
-            self.peq.set_bands(&cfg.parametric_bands);
-
-            self.synced_version = ver;
+        if recycle_tx.slots() > 0
+            && let Some(done) = self.spatial.take_recycled_bank()
+        {
+            let _ = recycle_tx.push(done);
         }
+
+        while let Ok(msg) = rx.pop() {
+            match msg {
+                RtUpdate::Params(p) => self.apply_scalar_params(&p),
+                RtUpdate::SofaBank(bank) => {
+                    if let Some(old) = self.spatial.install_sofa_bank(bank) {
+                        let _ = recycle_tx.push(old);
+                    }
+                }
+            }
+        }
+
+        shared.set_sofa_loaded(self.spatial.is_sofa_loaded());
     }
 
     #[inline]
@@ -436,5 +662,49 @@ mod v101_chain_tests {
             max_out = max_out.max(l.abs()).max(r.abs());
         }
         assert!(max_out <= 1.0, "Downmix con DSP apagado saturo: {}", max_out);
+    }
+}
+
+#[cfg(test)]
+mod v11_rt_control_tests {
+    use super::*;
+
+    #[test]
+    fn hilo_control_entrega_parametros_y_sofa_sin_bloqueos() {
+        let shared = Arc::new(SharedDspState::new(DspSettings::default()));
+        let (mut worker, mut rx, mut recycle_tx) = ControlWorker::spawn(48_000.0, shared.clone());
+        let mut chain = DspChain::new_rt(48_000.0);
+
+        for _ in 0..500 {
+            chain.poll_rt_updates(&shared, &mut rx, &mut recycle_tx);
+            if shared.is_sofa_loaded() {
+                break;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+        assert!(
+            shared.is_sofa_loaded(),
+            "El hilo de control debe cargar el SOFA inicial (path={:?})",
+            resolve_sofa_path_str(&DspSettings::default().sofa_path)
+        );
+
+        shared.update(|s| {
+            s.master_volume_db = -6.0;
+            s.eq_bands[5] = 4.5;
+        });
+
+        for _ in 0..200 {
+            chain.poll_rt_updates(&shared, &mut rx, &mut recycle_tx);
+            if (chain.target_master_gain - db_to_linear(-6.0)).abs() < 1e-3 {
+                break;
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+
+        assert!(
+            (chain.target_master_gain - db_to_linear(-6.0)).abs() < 1e-3,
+            "No se recibio el nuevo volumen por canal lock-free"
+        );
+        worker.stop();
     }
 }

@@ -157,10 +157,7 @@ fn compute_diffuse_field_inverse(
     let bin_hz = sample_rate / (FFT_SIZE as f32);
     let k_lo = ((300.0 / bin_hz).round() as usize).clamp(1, FFT_SIZE / 2 - 1);
     let k_hi = ((2000.0 / bin_hz).round() as usize).clamp(k_lo + 1, FFT_SIZE / 2);
-    let mut ref_sum = 0.0_f32;
-    for k in k_lo..=k_hi {
-        ref_sum += mag[k];
-    }
+    let ref_sum: f32 = mag[k_lo..=k_hi].iter().sum();
     let ref_mag = (ref_sum / ((k_hi - k_lo + 1) as f32)).max(1e-6);
     for m in &mut mag {
         *m /= ref_mag;
@@ -191,13 +188,13 @@ fn compute_diffuse_field_inverse(
     // Cepstrum real -> ventana causal -> espectro de fase minima
     fft(&mut cep, true);
     cep[0].im = 0.0;
-    for k in 1..(FFT_SIZE / 2) {
-        cep[k].re *= 2.0;
-        cep[k].im = 0.0;
+    for c in &mut cep[1..(FFT_SIZE / 2)] {
+        c.re *= 2.0;
+        c.im = 0.0;
     }
     cep[FFT_SIZE / 2].im = 0.0;
-    for k in (FFT_SIZE / 2 + 1)..FFT_SIZE {
-        cep[k] = Cpx::default();
+    for c in &mut cep[(FFT_SIZE / 2 + 1)..FFT_SIZE] {
+        *c = Cpx::default();
     }
     fft(&mut cep, false);
 
@@ -422,6 +419,53 @@ fn bake_ir_with_delay(raw: &[f32], delay_samples: f32, max_taps: usize) -> Vec<f
     out
 }
 
+pub struct SofaBank {
+    convolvers_71: Vec<FirConvolver>,
+    convolvers_51: Vec<FirConvolver>,
+    dry_peak_idx: usize,
+}
+
+impl SofaBank {
+    pub fn reset(&mut self) {
+        for c in &mut self.convolvers_71 {
+            c.reset();
+        }
+        for c in &mut self.convolvers_51 {
+            c.reset();
+        }
+    }
+
+    #[inline]
+    fn convolve_51(&mut self, v: &[f32; 8]) -> (f32, f32) {
+        let mut wet_l = 0.0_f32;
+        let mut wet_r = 0.0_f32;
+        for conv in &mut self.convolvers_51 {
+            let (ol, or) = conv.process(v[conv.channel_idx]);
+            wet_l += ol;
+            wet_r += or;
+        }
+        (wet_l, wet_r)
+    }
+
+    #[inline]
+    fn convolve_71(&mut self, v: &[f32; 8]) -> (f32, f32) {
+        let mut wet_l = 0.0_f32;
+        let mut wet_r = 0.0_f32;
+        for conv in &mut self.convolvers_71 {
+            let (ol, or) = conv.process(v[conv.channel_idx]);
+            wet_l += ol;
+            wet_r += or;
+        }
+        (wet_l, wet_r)
+    }
+}
+
+pub fn resolve_sofa_path_str(custom_path: &str) -> String {
+    resolve_sofa_path(custom_path, DEFAULT_SOFA_PATH)
+        .to_string_lossy()
+        .to_string()
+}
+
 pub struct SpatialEngine {
     sample_rate: f32,
     pub mode: SpatialMode,
@@ -429,10 +473,13 @@ pub struct SpatialEngine {
     pub in_ear: bool,
     pub room_size: f32,
     pub speaker_gains_lin: [f32; 8],
-    loaded_angles: [f32; 7],
-    loaded_path: String,
-    convolvers_71: Vec<FirConvolver>,
-    convolvers_51: Vec<FirConvolver>,
+    active_bank: Option<Box<SofaBank>>,
+    fading_bank: Option<Box<SofaBank>>,
+    pending_recycle: Option<Box<SofaBank>>,
+    crossfade_active: bool,
+    crossfade_pos: usize,
+    crossfade_len: usize,
+    has_processed_audio: bool,
     crossfeed: CrossfeedStage,
     dry_align_l: DelayLine,
     dry_align_r: DelayLine,
@@ -450,18 +497,22 @@ pub struct SpatialEngine {
 }
 
 impl SpatialEngine {
-    pub fn new(sample_rate: f32, sofa_path: &str) -> Self {
-        let mut engine = Self {
+    pub fn new_rt(sample_rate: f32) -> Self {
+        let fade_len = ((sample_rate * 0.020).round() as usize).max(1);
+        Self {
             sample_rate,
             mode: SpatialMode::Surround71,
             intensity: 0.70,
             in_ear: false,
             room_size: 0.35,
             speaker_gains_lin: [1.0; 8],
-            loaded_angles: DEFAULT_ANGLES_71,
-            loaded_path: String::new(),
-            convolvers_71: Vec::new(),
-            convolvers_51: Vec::new(),
+            active_bank: None,
+            fading_bank: None,
+            pending_recycle: None,
+            crossfade_active: false,
+            crossfade_pos: 0,
+            crossfade_len: fade_len,
+            has_processed_audio: false,
             crossfeed: CrossfeedStage::new(sample_rate),
             dry_align_l: DelayLine::new(128),
             dry_align_r: DelayLine::new(128),
@@ -476,32 +527,74 @@ impl SpatialEngine {
             side_hp_alpha: 1.0 - (-2.0 * PI * 220.0 / sample_rate).exp(),
             side_lp_state: 0.0,
             sofa_loaded: false,
-        };
-        let resolved = resolve_sofa_path("", sofa_path);
-        let chosen = resolved.to_string_lossy().to_string();
-        let _ = engine.load_sofa_with_angles(&chosen, &DEFAULT_ANGLES_71);
-        engine
-    }
-
-    pub fn is_sofa_loaded(&self) -> bool { self.sofa_loaded }
-
-    pub fn set_speaker_gains_db(&mut self, gains_db: &[f32; 8]) {
-        for i in 0..8 {
-            self.speaker_gains_lin[i] = db_to_linear(gains_db[i].clamp(-12.0, 12.0));
         }
     }
 
-    pub fn reconfigure_if_needed(&mut self, custom_path: &str, angles: &[f32; 7]) {
-        let resolved = resolve_sofa_path(custom_path, DEFAULT_SOFA_PATH);
-        let path_str = resolved.to_string_lossy().to_string();
-        let angles_changed = self
-            .loaded_angles
-            .iter()
-            .zip(angles.iter())
-            .any(|(a, b)| (a - b).abs() > 0.25);
+    pub fn new(sample_rate: f32, sofa_path: &str) -> Self {
+        let mut engine = Self::new_rt(sample_rate);
+        let resolved = resolve_sofa_path("", sofa_path);
+        let chosen = resolved.to_string_lossy().to_string();
+        if let Ok(bank) = Self::build_sofa_bank(sample_rate, &chosen, &DEFAULT_ANGLES_71) {
+            engine.dry_align_l.set_delay(bank.dry_peak_idx);
+            engine.dry_align_r.set_delay(bank.dry_peak_idx);
+            engine.active_bank = Some(bank);
+            engine.sofa_loaded = true;
+        }
+        engine
+    }
 
-        if path_str != self.loaded_path || angles_changed {
-            let _ = self.load_sofa_with_angles(&path_str, angles);
+    pub fn is_sofa_loaded(&self) -> bool {
+        self.sofa_loaded
+    }
+
+    pub fn is_crossfading(&self) -> bool {
+        self.crossfade_active
+    }
+
+    pub fn take_recycled_bank(&mut self) -> Option<Box<SofaBank>> {
+        self.pending_recycle.take()
+    }
+
+    /// Instala un banco SOFA precalculado fuera de RT e inicia un fundido cruzado de 20 ms.
+    /// Devuelve cualquier banco saliente desplazado para liberarlo en el hilo de control.
+    pub fn install_sofa_bank(
+        &mut self,
+        new_bank: Option<Box<SofaBank>>,
+    ) -> Option<Box<SofaBank>> {
+        let old_active = self.active_bank.take();
+        let displaced = self.fading_bank.take();
+
+        if let Some(ref b) = new_bank {
+            self.dry_align_l.set_delay(b.dry_peak_idx);
+            self.dry_align_r.set_delay(b.dry_peak_idx);
+        }
+
+        self.sofa_loaded = new_bank.is_some();
+        self.active_bank = new_bank;
+
+        let should_fade = self.has_processed_audio && (old_active.is_some() || self.active_bank.is_some());
+        if should_fade {
+            self.fading_bank = old_active;
+            self.crossfade_pos = 0;
+            self.crossfade_active = true;
+            displaced
+        } else {
+            self.crossfade_active = false;
+            self.crossfade_pos = 0;
+            if displaced.is_some() {
+                if self.pending_recycle.is_none() {
+                    self.pending_recycle = old_active;
+                }
+                displaced
+            } else {
+                old_active
+            }
+        }
+    }
+
+    pub fn set_speaker_gains_db(&mut self, gains_db: &[f32; 8]) {
+        for (slot, &db) in self.speaker_gains_lin.iter_mut().zip(gains_db.iter()) {
+            *slot = db_to_linear(db.clamp(-12.0, 12.0));
         }
     }
 
@@ -527,9 +620,14 @@ impl SpatialEngine {
 
             unsafe {
                 mysofa_getfilter_float(
-                    handle, x, y, 0.0,
-                    raw_l.as_mut_ptr(), raw_r.as_mut_ptr(),
-                    &mut delay_l, &mut delay_r,
+                    handle,
+                    x,
+                    y,
+                    0.0,
+                    raw_l.as_mut_ptr(),
+                    raw_r.as_mut_ptr(),
+                    &mut delay_l,
+                    &mut delay_r,
                 );
             }
 
@@ -547,7 +645,12 @@ impl SpatialEngine {
         bank
     }
 
-    pub fn load_sofa_with_angles(&mut self, sofa_path: &str, angles: &[f32; 7]) -> Result<(), String> {
+    /// Construye un SofaBank completo fuera del hilo de audio en tiempo real.
+    pub fn build_sofa_bank(
+        sample_rate: f32,
+        sofa_path: &str,
+        angles: &[f32; 7],
+    ) -> Result<Box<SofaBank>, String> {
         if !Path::new(sofa_path).exists() {
             return Err(format!("No existe el archivo SOFA: {}", sofa_path));
         }
@@ -556,7 +659,7 @@ impl SpatialEngine {
         let mut err: c_int = 0;
 
         let handle = unsafe {
-            mysofa_open(c_path.as_ptr(), self.sample_rate as c_float, &mut filter_len, &mut err)
+            mysofa_open(c_path.as_ptr(), sample_rate as c_float, &mut filter_len, &mut err)
         };
         if handle.is_null() || err != 0 || filter_len <= 0 {
             return Err(format!("Error al abrir SOFA con libmysofa (codigo {})", err));
@@ -564,7 +667,7 @@ impl SpatialEngine {
 
         let raw_len = filter_len as usize;
         let taps = raw_len.min(MAX_IR_TAPS);
-        let w_inv = compute_diffuse_field_inverse(handle, self.sample_rate, raw_len);
+        let w_inv = compute_diffuse_field_inverse(handle, sample_rate, raw_len);
 
         let specs_71: Vec<(usize, f32)> = CHANNEL_MAP_71
             .iter()
@@ -579,15 +682,24 @@ impl SpatialEngine {
             (CHANNEL_MAP_51[4], -110.0),
         ];
 
-        let bank_71 = Self::build_speaker_bank(handle, self.sample_rate, raw_len, taps, &w_inv, &specs_71);
-        let bank_51 = Self::build_speaker_bank(handle, self.sample_rate, raw_len, taps, &w_inv, &specs_51);
-        unsafe { mysofa_close(handle); }
+        let bank_71 = Self::build_speaker_bank(handle, sample_rate, raw_len, taps, &w_inv, &specs_71);
+        let bank_51 = Self::build_speaker_bank(handle, sample_rate, raw_len, taps, &w_inv, &specs_51);
+        unsafe {
+            mysofa_close(handle);
+        }
 
-        // Normaliza usando la energia frontal (FL) para mantener volumen consistente
-        let ref_energy: f32 = bank_71[0].1.iter().chain(bank_71[0].2.iter()).map(|v| v * v).sum();
-        let norm_gain = if ref_energy > 1e-6 { 1.0 / ref_energy.sqrt() } else { 1.0 };
+        let ref_energy: f32 = bank_71[0]
+            .1
+            .iter()
+            .chain(bank_71[0].2.iter())
+            .map(|v| v * v)
+            .sum();
+        let norm_gain = if ref_energy > 1e-6 {
+            1.0 / ref_energy.sqrt()
+        } else {
+            1.0
+        };
 
-        // Detecta el pico inicial del IR frontal para alinear en fase la mezcla dry/wet
         let mut peak_idx = 0usize;
         let mut peak_val = 0.0_f32;
         for (idx, &v) in bank_71[0].1.iter().take(64).enumerate() {
@@ -596,33 +708,50 @@ impl SpatialEngine {
                 peak_idx = idx;
             }
         }
-        self.dry_align_l.set_delay(peak_idx);
-        self.dry_align_r.set_delay(peak_idx);
 
-        self.convolvers_71.clear();
+        let mut convolvers_71 = Vec::with_capacity(bank_71.len());
         for (ch_idx, mut ir_l, mut ir_r) in bank_71 {
-            for v in &mut ir_l { *v *= norm_gain; }
-            for v in &mut ir_r { *v *= norm_gain; }
-            self.convolvers_71.push(FirConvolver::new(ch_idx, ir_l, ir_r));
+            for v in &mut ir_l {
+                *v *= norm_gain;
+            }
+            for v in &mut ir_r {
+                *v *= norm_gain;
+            }
+            convolvers_71.push(FirConvolver::new(ch_idx, ir_l, ir_r));
         }
 
-        self.convolvers_51.clear();
+        let mut convolvers_51 = Vec::with_capacity(bank_51.len());
         for (ch_idx, mut ir_l, mut ir_r) in bank_51 {
-            for v in &mut ir_l { *v *= norm_gain; }
-            for v in &mut ir_r { *v *= norm_gain; }
-            self.convolvers_51.push(FirConvolver::new(ch_idx, ir_l, ir_r));
+            for v in &mut ir_l {
+                *v *= norm_gain;
+            }
+            for v in &mut ir_r {
+                *v *= norm_gain;
+            }
+            convolvers_51.push(FirConvolver::new(ch_idx, ir_l, ir_r));
         }
 
-        self.loaded_angles = *angles;
-        self.loaded_path = sofa_path.to_string();
-        self.sofa_loaded = true;
+        Ok(Box::new(SofaBank {
+            convolvers_71,
+            convolvers_51,
+            dry_peak_idx: peak_idx,
+        }))
+    }
+
+    pub fn load_sofa_with_angles(&mut self, sofa_path: &str, angles: &[f32; 7]) -> Result<(), String> {
+        let bank = Self::build_sofa_bank(self.sample_rate, sofa_path, angles)?;
+        let _ = self.install_sofa_bank(Some(bank));
         Ok(())
     }
 
     #[inline]
     fn detect_discrete(&mut self, ch: &[f32; 8]) -> bool {
         let discrete_activity = ch[2].abs() + ch[4].abs() + ch[5].abs() + ch[6].abs() + ch[7].abs();
-        let env_coeff = if discrete_activity > self.surround_env { 0.15 } else { 0.0004 };
+        let env_coeff = if discrete_activity > self.surround_env {
+            0.15
+        } else {
+            0.0004
+        };
         self.surround_env += env_coeff * (discrete_activity - self.surround_env);
         self.surround_env > 0.0025
     }
@@ -654,16 +783,59 @@ impl SpatialEngine {
     }
 
     #[inline]
+    fn finish_crossfade_step(&mut self) {
+        self.crossfade_pos += 1;
+        if self.crossfade_pos >= self.crossfade_len {
+            self.crossfade_active = false;
+            self.crossfade_pos = 0;
+            if let Some(done) = self.fading_bank.take() {
+                self.pending_recycle = Some(done);
+            }
+        }
+    }
+
+    #[inline]
+    fn mix_surround_output(
+        is_discrete: bool,
+        wet_l: f32,
+        wet_r: f32,
+        dry_l: f32,
+        dry_r: f32,
+        lfe_out: f32,
+        intensity: f32,
+    ) -> (f32, f32) {
+        if is_discrete {
+            (wet_l + lfe_out, wet_r + lfe_out)
+        } else {
+            let wet_mix = 0.25 + 0.75 * intensity;
+            let dry_mix = 1.0 - wet_mix;
+            (
+                dry_l * dry_mix + wet_l * wet_mix + lfe_out,
+                dry_r * dry_mix + wet_r * wet_mix + lfe_out,
+            )
+        }
+    }
+
+    #[inline]
     pub fn process_frame_71(&mut self, raw_ch: &[f32; 8]) -> (f32, f32) {
+        self.has_processed_audio = true;
         let mut ch = *raw_ch;
-        for i in 0..8 {
-            ch[i] *= self.speaker_gains_lin[i];
+        for (c, &g) in ch.iter_mut().zip(self.speaker_gains_lin.iter()) {
+            *c *= g;
         }
 
         let intensity = self.intensity.clamp(0.0, 1.0);
         match self.mode {
-            SpatialMode::Bypass => downmix_71_to_stereo(&ch),
+            SpatialMode::Bypass => {
+                if self.crossfade_active {
+                    self.finish_crossfade_step();
+                }
+                downmix_71_to_stereo(&ch)
+            }
             SpatialMode::Stereo21 => {
+                if self.crossfade_active {
+                    self.finish_crossfade_step();
+                }
                 let c = ch[2] * 0.707;
                 let base_l = ch[0] + c + ch[4] * 0.707 + ch[6] * 0.707;
                 let base_r = ch[1] + c + ch[5] * 0.707 + ch[7] * 0.707;
@@ -681,74 +853,76 @@ impl SpatialEngine {
                 let sub_punch = self.sub_21_state * (0.18 + 0.40 * intensity);
                 (cf_l + sub_punch, cf_r + sub_punch)
             }
-            SpatialMode::Surround51 => {
-                if !self.sofa_loaded { return downmix_71_to_stereo(&ch); }
+            SpatialMode::Surround51 | SpatialMode::Surround71 => {
+                if self.active_bank.is_none() && !self.crossfade_active {
+                    return downmix_71_to_stereo(&ch);
+                }
+                let is_51 = matches!(self.mode, SpatialMode::Surround51);
                 let is_discrete = self.detect_discrete(&ch);
                 let mut v = if is_discrete {
                     ch
                 } else {
                     self.build_stereo_virtual_71(&ch, intensity)
                 };
-                v[4] += v[6] * 0.707;
-                v[5] += v[7] * 0.707;
-
-                let mut wet_l = 0.0_f32;
-                let mut wet_r = 0.0_f32;
-                for conv in &mut self.convolvers_51 {
-                    let (ol, or) = conv.process(v[conv.channel_idx]);
-                    wet_l += ol;
-                    wet_r += or;
+                if is_51 {
+                    v[4] += v[6] * 0.707;
+                    v[5] += v[7] * 0.707;
                 }
 
                 self.lfe_state += self.lfe_lp_alpha * (v[3] - self.lfe_state);
                 let lfe_out = self.lfe_state * 0.707;
-
-                if is_discrete {
-                    (wet_l + lfe_out, wet_r + lfe_out)
+                let (dry_l, dry_r) = if is_discrete {
+                    (0.0, 0.0)
                 } else {
-                    let dry_l = self.dry_align_l.process(ch[0]);
-                    let dry_r = self.dry_align_r.process(ch[1]);
-                    let wet_mix = 0.25 + 0.75 * intensity;
-                    let dry_mix = 1.0 - wet_mix;
-                    (dry_l * dry_mix + wet_l * wet_mix + lfe_out, dry_r * dry_mix + wet_r * wet_mix + lfe_out)
-                }
-            }
-            SpatialMode::Surround71 => {
-                if !self.sofa_loaded { return downmix_71_to_stereo(&ch); }
-                let is_discrete = self.detect_discrete(&ch);
-                let v = if is_discrete {
-                    ch
-                } else {
-                    self.build_stereo_virtual_71(&ch, intensity)
+                    (self.dry_align_l.process(ch[0]), self.dry_align_r.process(ch[1]))
                 };
 
-                let mut wet_l = 0.0_f32;
-                let mut wet_r = 0.0_f32;
-                for conv in &mut self.convolvers_71 {
-                    let (ol, or) = conv.process(v[conv.channel_idx]);
-                    wet_l += ol;
-                    wet_r += or;
+                let new_out = match self.active_bank.as_mut() {
+                    Some(bank) => {
+                        let (wl, wr) = if is_51 {
+                            bank.convolve_51(&v)
+                        } else {
+                            bank.convolve_71(&v)
+                        };
+                        Self::mix_surround_output(is_discrete, wl, wr, dry_l, dry_r, lfe_out, intensity)
+                    }
+                    None => downmix_71_to_stereo(&ch),
+                };
+
+                if !self.crossfade_active {
+                    return new_out;
                 }
 
-                self.lfe_state += self.lfe_lp_alpha * (v[3] - self.lfe_state);
-                let lfe_out = self.lfe_state * 0.707;
+                let old_out = match self.fading_bank.as_mut() {
+                    Some(bank) => {
+                        let (wl, wr) = if is_51 {
+                            bank.convolve_51(&v)
+                        } else {
+                            bank.convolve_71(&v)
+                        };
+                        Self::mix_surround_output(is_discrete, wl, wr, dry_l, dry_r, lfe_out, intensity)
+                    }
+                    None => downmix_71_to_stereo(&ch),
+                };
 
-                if is_discrete {
-                    (wet_l + lfe_out, wet_r + lfe_out)
-                } else {
-                    let dry_l = self.dry_align_l.process(ch[0]);
-                    let dry_r = self.dry_align_r.process(ch[1]);
-                    let wet_mix = 0.25 + 0.75 * intensity;
-                    let dry_mix = 1.0 - wet_mix;
-                    (dry_l * dry_mix + wet_l * wet_mix + lfe_out, dry_r * dry_mix + wet_r * wet_mix + lfe_out)
-                }
+                let t = (self.crossfade_pos as f32 / self.crossfade_len as f32).clamp(0.0, 1.0);
+                let blended = (
+                    old_out.0 * (1.0 - t) + new_out.0 * t,
+                    old_out.1 * (1.0 - t) + new_out.1 * t,
+                );
+                self.finish_crossfade_step();
+                blended
             }
         }
     }
 
     pub fn reset(&mut self) {
-        for c in &mut self.convolvers_71 { c.reset(); }
-        for c in &mut self.convolvers_51 { c.reset(); }
+        if let Some(ref mut b) = self.active_bank {
+            b.reset();
+        }
+        if let Some(ref mut b) = self.fading_bank {
+            b.reset();
+        }
         self.dry_align_l.reset();
         self.dry_align_r.reset();
         self.ap_l1.reset();
@@ -769,8 +943,8 @@ mod tests {
     #[test]
     fn fft_ifft_reconstruye_senal() {
         let mut buf = [Cpx::default(); FFT_SIZE];
-        for i in 0..FFT_SIZE {
-            buf[i].re = (i as f32 * 0.13).sin() + 0.5 * (i as f32 * 0.41).cos();
+        for (i, slot) in buf.iter_mut().enumerate() {
+            slot.re = (i as f32 * 0.13).sin() + 0.5 * (i as f32 * 0.41).cos();
         }
         let orig = buf;
         fft(&mut buf, false);
@@ -858,5 +1032,37 @@ mod v101_spatial_tests {
         let (l71, r71) = eng.process_frame_71(&frame);
         assert!(l71 > 0.5 && r71 > 0.5);
         assert!((l71 - r71).abs() < 1e-5);
+    }
+}
+
+#[cfg(test)]
+mod v11_crossfade_tests {
+    use super::*;
+
+    #[test]
+    fn cambio_de_banco_sofa_hace_fundido_20ms_y_recicla() {
+        let mut eng = SpatialEngine::new(48_000.0, DEFAULT_SOFA_PATH);
+        assert!(eng.is_sofa_loaded());
+        let frame = [0.25, -0.25, 0.2, 0.0, 0.0, 0.0, 0.0, 0.0];
+        let _ = eng.process_frame_71(&frame);
+
+        let resolved = resolve_sofa_path_str("");
+        let new_bank = SpatialEngine::build_sofa_bank(48_000.0, &resolved, &DEFAULT_ANGLES_71)
+            .expect("Debe construir banco SOFA");
+        let displaced = eng.install_sofa_bank(Some(new_bank));
+        assert!(displaced.is_none());
+        assert!(eng.is_crossfading());
+
+        for _ in 0..959 {
+            let (l, r) = eng.process_frame_71(&frame);
+            assert!(l.is_finite() && r.is_finite());
+        }
+        assert!(eng.is_crossfading());
+        assert!(eng.take_recycled_bank().is_none());
+
+        let (l, r) = eng.process_frame_71(&frame);
+        assert!(l.is_finite() && r.is_finite());
+        assert!(!eng.is_crossfading());
+        assert!(eng.take_recycled_bank().is_some());
     }
 }

@@ -11,7 +11,8 @@ use pw::properties::properties;
 use pw::spa;
 use pw::stream::{StreamBox, StreamFlags};
 
-use crate::dsp::chain::{DspChain, SharedDspState};
+use crate::dsp::chain::{ControlWorker, DspChain, RtUpdate, SharedDspState};
+use crate::dsp::spatial::SofaBank;
 
 const SAMPLE_RATE: u32 = 48_000;
 const RING_FLOATS: usize = 16_384; // 8192 frames estereo (~170 ms max)
@@ -133,14 +134,17 @@ fn build_audio_format_pod(channels: u32) -> Vec<u8> {
 pub struct AudioEngineHandle {
     quit_tx: pw::channel::Sender<()>,
     thread: Option<JoinHandle<()>>,
+    ctrl_worker: Option<ControlWorker>,
 }
 
 impl AudioEngineHandle {
     pub fn start(shared: Arc<SharedDspState>) -> Self {
         let (quit_tx, quit_rx) = pw::channel::channel::<()>();
+        let (ctrl_worker, update_rx, recycle_tx) =
+            ControlWorker::spawn(SAMPLE_RATE as f32, shared.clone());
 
         let thread = thread::spawn(move || {
-            if let Err(e) = run_pipewire_loop(shared, quit_rx) {
+            if let Err(e) = run_pipewire_loop(shared, quit_rx, update_rx, recycle_tx) {
                 eprintln!("[SpatialAudio] Error en motor PipeWire: {}", e);
             }
         });
@@ -148,11 +152,15 @@ impl AudioEngineHandle {
         Self {
             quit_tx,
             thread: Some(thread),
+            ctrl_worker: Some(ctrl_worker),
         }
     }
 
     pub fn stop(&mut self) {
         let _ = self.quit_tx.send(());
+        if let Some(mut worker) = self.ctrl_worker.take() {
+            worker.stop();
+        }
         if let Some(handle) = self.thread.take() {
             let _ = handle.join();
         }
@@ -169,6 +177,8 @@ struct CaptureData {
     chain: DspChain,
     shared: Arc<SharedDspState>,
     ring: Arc<SpscRing>,
+    update_rx: rtrb::Consumer<RtUpdate>,
+    recycle_tx: rtrb::Producer<Box<SofaBank>>,
 }
 
 struct PlaybackData {
@@ -178,6 +188,8 @@ struct PlaybackData {
 fn run_pipewire_loop(
     shared: Arc<SharedDspState>,
     quit_rx: pw::channel::Receiver<()>,
+    update_rx: rtrb::Consumer<RtUpdate>,
+    recycle_tx: rtrb::Producer<Box<SofaBank>>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     pw::init();
 
@@ -208,15 +220,18 @@ fn run_pipewire_loop(
 
     let sink_stream = StreamBox::new(&core, "Spatial Audio 7.1", sink_props)?;
     let capture_data = CaptureData {
-        chain: DspChain::new(SAMPLE_RATE as f32),
+        chain: DspChain::new_rt(SAMPLE_RATE as f32),
         shared,
         ring: ring.clone(),
+        update_rx,
+        recycle_tx,
     };
 
     let _sink_listener = sink_stream
         .add_local_listener_with_user_data(capture_data)
         .process(|stream, data| {
-            data.chain.sync_if_needed(&data.shared);
+            data.chain
+                .poll_rt_updates(&data.shared, &mut data.update_rx, &mut data.recycle_tx);
 
             if let Some(mut buffer) = stream.dequeue_buffer() {
                 let datas = buffer.datas_mut();
@@ -230,9 +245,9 @@ fn run_pipewire_loop(
                             let slice = &bytes[offset..end];
                             for frame_bytes in slice.as_chunks::<32>().0 {
                                 let mut ch = [0.0_f32; 8];
-                                for i in 0..8 {
+                                for (i, slot) in ch.iter_mut().enumerate() {
                                     let b = i * 4;
-                                    ch[i] = f32::from_le_bytes([
+                                    *slot = f32::from_le_bytes([
                                         frame_bytes[b],
                                         frame_bytes[b + 1],
                                         frame_bytes[b + 2],
