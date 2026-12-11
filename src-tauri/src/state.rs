@@ -14,6 +14,8 @@ pub struct AppState {
     pub theme: Mutex<ThemeSettings>,
     pub language: Mutex<String>,
     pub autostart: Mutex<bool>,
+    pub update_check_enabled: Mutex<bool>,
+    pub skipped_update_version: Mutex<String>,
     pub vis_running: Arc<AtomicBool>,
     pub vis_child: Arc<Mutex<Option<Child>>>,
     pub selected_player: Mutex<String>,
@@ -67,6 +69,8 @@ pub(crate) fn load_config() -> PersistedConfig {
             theme: ThemeSettings::default(),
             language: "en".to_string(),
             autostart: false,
+            update_check_enabled: false,
+            skipped_update_version: String::new(),
         };
     }
     PersistedConfig::default()
@@ -90,6 +94,8 @@ pub(crate) fn build_snapshot(state: &AppState) -> PersistedConfig {
         theme: state.theme.lock().unwrap().clone(),
         language: state.language.lock().unwrap().clone(),
         autostart: *state.autostart.lock().unwrap(),
+        update_check_enabled: *state.update_check_enabled.lock().unwrap(),
+        skipped_update_version: state.skipped_update_version.lock().unwrap().clone(),
     }
 }
 

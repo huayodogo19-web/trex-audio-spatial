@@ -163,6 +163,10 @@ pub struct PersistedConfig {
     pub language: String,
     #[serde(default)]
     pub autostart: bool,
+    #[serde(default)]
+    pub update_check_enabled: bool,
+    #[serde(default)]
+    pub skipped_update_version: String,
 }
 
 impl Default for PersistedConfig {
@@ -173,6 +177,8 @@ impl Default for PersistedConfig {
             theme: ThemeSettings::default(),
             language: default_language(),
             autostart: false,
+            update_check_enabled: false,
+            skipped_update_version: String::new(),
         }
     }
 }

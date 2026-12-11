@@ -692,3 +692,32 @@ input[type="checkbox"]:checked::after {
   border: 1px solid rgba(255, 170, 0, 0.45);
   color: #ffd27d;
 }
+
+.update-badge {
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  background: rgba(56, 189, 248, 0.14);
+  color: #bae6fd;
+  cursor: pointer;
+}
+
+.update-badge:hover {
+  background: rgba(56, 189, 248, 0.24);
+}
+
+.update-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.update-status-text {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
