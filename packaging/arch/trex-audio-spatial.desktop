@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=T-REX AUDIO SPATIAL
+Comment=PipeWire 7.1 Spatial Audio DSP and Parametric EQ (Snapshot 1.0)
+Exec=/usr/bin/trex-audio-spatial
+Icon=trex-audio-spatial
+Terminal=false
+Type=Application
+Categories=AudioVideo;Audio;Mixer;

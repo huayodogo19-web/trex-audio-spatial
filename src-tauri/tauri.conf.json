@@ -58,6 +58,7 @@
           "pipewire",
           "pipewire-pulse",
           "wireplumber",
+          "libmysofa1",
           "playerctl",
           "cava",
           "curl"
@@ -68,6 +69,7 @@
           "pipewire",
           "pipewire-pulseaudio",
           "wireplumber",
+          "libmysofa",
           "playerctl",
           "cava",
           "curl"
