@@ -349,6 +349,7 @@ pub struct AudioMeter {
     peak_linear: f32,
     peak_db: f32,
     clipped: bool,
+    sofa_loaded: bool,
 }
 
 #[tauri::command]
@@ -363,7 +364,13 @@ pub fn get_audio_meter(state: State<AppState>) -> AudioMeter {
         peak_linear: peak,
         peak_db,
         clipped,
+        sofa_loaded: state.shared.is_sofa_loaded(),
     }
+}
+
+#[tauri::command]
+pub fn get_app_version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
 }
 
 #[tauri::command]

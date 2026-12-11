@@ -682,3 +682,13 @@ input[type="checkbox"]:checked::after {
   line-height: 1.45;
 }
 
+
+.sofa-warning {
+  margin-top: 6px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  background: rgba(255, 170, 0, 0.14);
+  border: 1px solid rgba(255, 170, 0, 0.45);
+  color: #ffd27d;
+}

@@ -38,8 +38,8 @@ Real-time spatial audio processor and DSP engine for Linux on **PipeWire**, buil
 ![T-Rex Audio Spatial - Settings and Themes](docs/screenshots/261205_14h50m05s_screenshot.png)
 
 ## Modular Architecture
-- `src-tauri/src/`: Rust backend split into 7 modules (`state`, `ipc`, `autostart`, `media`, `outputs`, `visualizer`, `commands`) + `dsp/` engine and `pw_node.rs` node.
-- `src/js/`: 10 native ES modules with no bundler.
+- `src-tauri/src/`: Rust backend (`state`, `ipc`, `autostart`, `media`, `outputs`, `visualizer`, `commands`), `dsp/` engine, and `pw_node.rs` node.
+- `src/js/`: Native ES modules with no bundler.
 - `src/styles/`: 8 CSS stylesheets separated by view.
 
 ## Local Build (Linux)

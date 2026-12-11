@@ -24,15 +24,20 @@ pub struct AppState {
 pub(crate) fn config_path() -> Option<PathBuf> {
     std::env::var("HOME")
         .ok()
+        .map(|h| PathBuf::from(h).join(".config/trex-audio-spatial/config.json"))
+}
+
+fn legacy_config_path() -> Option<PathBuf> {
+    std::env::var("HOME")
+        .ok()
         .map(|h| PathBuf::from(h).join(".config/spatial-audio/config.json"))
 }
 
 pub fn socket_path() -> PathBuf {
-    if let Ok(runtime) = std::env::var("XDG_RUNTIME_DIR") {
-        if !runtime.is_empty() {
+    if let Ok(runtime) = std::env::var("XDG_RUNTIME_DIR")
+        && !runtime.is_empty() {
             return PathBuf::from(runtime).join("trex-audio-spatial.sock");
         }
-    }
     PathBuf::from("/tmp/trex-audio-spatial.sock")
 }
 
@@ -40,8 +45,17 @@ pub(crate) fn load_config() -> PersistedConfig {
     let Some(path) = config_path() else {
         return PersistedConfig::default();
     };
-    let Ok(txt) = fs::read_to_string(path) else {
-        return PersistedConfig::default();
+    let txt = match fs::read_to_string(&path) {
+        Ok(t) => t,
+        Err(_) => {
+            let Some(legacy) = legacy_config_path() else {
+                return PersistedConfig::default();
+            };
+            match fs::read_to_string(legacy) {
+                Ok(t) => t,
+                Err(_) => return PersistedConfig::default(),
+            }
+        }
     };
     if let Ok(cfg) = serde_json::from_str::<PersistedConfig>(&txt) {
         return cfg;
