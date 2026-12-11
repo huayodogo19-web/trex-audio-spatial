@@ -225,6 +225,16 @@ fn apply_df_eq(raw: &[f32], w_inv: &[Cpx; FFT_SIZE], out_len: usize) -> Vec<f32>
     buf.iter().take(out_len).map(|c| c.re).collect()
 }
 
+#[inline]
+pub fn downmix_71_to_stereo(ch: &[f32; 8]) -> (f32, f32) {
+    const SQRT_HALF: f32 = std::f32::consts::FRAC_1_SQRT_2;
+    let c = ch[2] * SQRT_HALF;
+    let lfe = ch[3] * 0.5;
+    let l = ch[0] + c + lfe + (ch[4] + ch[6]) * SQRT_HALF;
+    let r = ch[1] + c + lfe + (ch[5] + ch[7]) * SQRT_HALF;
+    (l, r)
+}
+
 fn resolve_sofa_path(custom_path: &str, fallback: &str) -> PathBuf {
     let trimmed = custom_path.trim();
     if !trimmed.is_empty() {
@@ -234,9 +244,13 @@ fn resolve_sofa_path(custom_path: &str, fallback: &str) -> PathBuf {
         }
     }
     if let Ok(home) = env::var("HOME") {
-        let studio = PathBuf::from(home).join(".config/spatial-audio/studio.sofa");
-        if studio.exists() {
-            return studio;
+        let primary = PathBuf::from(&home).join(".config/trex-audio-spatial/studio.sofa");
+        if primary.exists() {
+            return primary;
+        }
+        let legacy = PathBuf::from(home).join(".config/spatial-audio/studio.sofa");
+        if legacy.exists() {
+            return legacy;
         }
     }
     PathBuf::from(fallback)
@@ -648,13 +662,7 @@ impl SpatialEngine {
 
         let intensity = self.intensity.clamp(0.0, 1.0);
         match self.mode {
-            SpatialMode::Bypass => {
-                let c = ch[2] * 0.707;
-                let lfe = ch[3] * 0.5;
-                let l = ch[0] + c + lfe + ch[4] * 0.707 + ch[6] * 0.707;
-                let r = ch[1] + c + lfe + ch[5] * 0.707 + ch[7] * 0.707;
-                (l, r)
-            }
+            SpatialMode::Bypass => downmix_71_to_stereo(&ch),
             SpatialMode::Stereo21 => {
                 let c = ch[2] * 0.707;
                 let base_l = ch[0] + c + ch[4] * 0.707 + ch[6] * 0.707;
@@ -674,7 +682,7 @@ impl SpatialEngine {
                 (cf_l + sub_punch, cf_r + sub_punch)
             }
             SpatialMode::Surround51 => {
-                if !self.sofa_loaded { return (ch[0], ch[1]); }
+                if !self.sofa_loaded { return downmix_71_to_stereo(&ch); }
                 let is_discrete = self.detect_discrete(&ch);
                 let mut v = if is_discrete {
                     ch
@@ -706,7 +714,7 @@ impl SpatialEngine {
                 }
             }
             SpatialMode::Surround71 => {
-                if !self.sofa_loaded { return (ch[0], ch[1]); }
+                if !self.sofa_loaded { return downmix_71_to_stereo(&ch); }
                 let is_discrete = self.detect_discrete(&ch);
                 let v = if is_discrete {
                     ch
@@ -828,5 +836,27 @@ mod tests {
         let (l, r) = eng.process_frame_71(&frame);
         assert!((l - 0.6).abs() < 1e-5);
         assert!((r + 0.4).abs() < 1e-5);
+    }
+}
+
+#[cfg(test)]
+mod v101_spatial_tests {
+    use super::*;
+
+    #[test]
+    fn fallback_sin_sofa_conserva_dialogos() {
+        let mut eng = SpatialEngine::new(48000.0, "/ruta/inexistente/no_existe.sofa");
+        assert!(!eng.is_sofa_loaded());
+        let frame = [0.0, 0.0, 0.8, 0.0, 0.0, 0.0, 0.0, 0.0];
+
+        eng.mode = SpatialMode::Surround51;
+        let (l51, r51) = eng.process_frame_71(&frame);
+        assert!(l51 > 0.5 && r51 > 0.5);
+        assert!((l51 - r51).abs() < 1e-5);
+
+        eng.mode = SpatialMode::Surround71;
+        let (l71, r71) = eng.process_frame_71(&frame);
+        assert!(l71 > 0.5 && r71 > 0.5);
+        assert!((l71 - r71).abs() < 1e-5);
     }
 }

@@ -20,7 +20,8 @@ pub(crate) fn handle_ipc_command(app: &AppHandle, raw: &str) -> String {
             "󰖁 T-REX OFF".to_string()
         };
         let tooltip = format!(
-            "T-REX AUDIO SPATIAL 1.2.4 beta\nEstado: {}\nModo: {} · Preset: {}\nClic izq: Mini panel · Clic der: Encender/Apagar",
+            "T-REX AUDIO SPATIAL v{}\nEstado: {}\nModo: {} · Preset: {}\nClic izq: Mini panel · Clic der: Encender/Apagar",
+            env!("CARGO_PKG_VERSION"),
             if on { "ENCENDIDO" } else { "APAGADO" },
             spatial_label(s.spatial),
             profile_label(s.profile)

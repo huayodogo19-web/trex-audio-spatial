@@ -59,8 +59,7 @@ pub(crate) fn query_audio_outputs() -> AudioOutputsState {
         .env("LC_ALL", "C")
         .args(["list", "sinks"])
         .output()
-    {
-        if out.status.success() {
+        && out.status.success() {
             let txt = String::from_utf8_lossy(&out.stdout);
             let mut cur_id = String::new();
             let mut cur_name = String::new();
@@ -94,30 +93,25 @@ pub(crate) fn query_audio_outputs() -> AudioOutputsState {
                 ));
             }
         }
-    }
 
     let mut active = String::new();
     let spatial_inputs = find_spatial_out_inputs();
-    if let Some((_, sink_id)) = spatial_inputs.first() {
-        if let Some((_, name, _)) = raw_sinks.iter().find(|(id, _, _)| id == sink_id) {
+    if let Some((_, sink_id)) = spatial_inputs.first()
+        && let Some((_, name, _)) = raw_sinks.iter().find(|(id, _, _)| id == sink_id) {
             active = name.clone();
         }
-    }
-    if active.is_empty() {
-        if let Ok(def_out) = Command::new("pactl").args(["get-default-sink"]).output() {
-            if def_out.status.success() {
+    if active.is_empty()
+        && let Ok(def_out) = Command::new("pactl").args(["get-default-sink"]).output()
+            && def_out.status.success() {
                 let def = String::from_utf8_lossy(&def_out.stdout).trim().to_string();
                 if raw_sinks.iter().any(|(_, n, _)| n == &def) {
                     active = def;
                 }
             }
-        }
-    }
-    if active.is_empty() {
-        if let Some((_, name, _)) = raw_sinks.first() {
+    if active.is_empty()
+        && let Some((_, name, _)) = raw_sinks.first() {
             active = name.clone();
         }
-    }
 
     let outputs = raw_sinks
         .into_iter()

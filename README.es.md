@@ -5,7 +5,7 @@
 
 Procesador de audio espacial y DSP en tiempo real para Linux sobre **PipeWire**, construido con **Rust + Tauri v2** y frontend modular en **ES Modules**.
 
-## Caracteristicas principales
+## Características principales
 - Virtualizacion espacial multicanal (7.1, 5.1, 2.1 y bypass 2.0) con soporte de rutas `.sofa`.
 - Ecualizador grafico de 10 bandas y ecualizador parametrico (PEQ) con importacion de perfiles **AutoEQ** (`.txt`).
 - Auto-Preamp, control de dinamica, pruebas de canales 360 grados y perfiles personalizables.
@@ -34,8 +34,8 @@ Procesador de audio espacial y DSP en tiempo real para Linux sobre **PipeWire**,
 ### Pruebas 360° (Radar Envolvente 7.1 y Generador Interno de Pruebas)
 ![T-Rex Audio Spatial - Pruebas 360](docs/screenshots/261205_14h49m41s_screenshot.png)
 
-### Configuracion y Temas (Inicio Automatico, Idioma y Estilos Predefinidos)
-![T-Rex Audio Spatial - Configuracion y Temas](docs/screenshots/261205_14h50m05s_screenshot.png)
+### Configuración y Temas (Inicio Automático, Idioma y Estilos Predefinidos)
+![T-Rex Audio Spatial - Configuración y Temas](docs/screenshots/261205_14h50m05s_screenshot.png)
 
 ## Arquitectura modular
 - `src-tauri/src/`: backend Rust en 7 modulos (`state`, `ipc`, `autostart`, `media`, `outputs`, `visualizer`, `commands`) + motor `dsp/` y nodo `pw_node.rs`.
@@ -55,7 +55,7 @@ npm run tauri build    # Paquete release
 - Consulta [SECURITY.md](SECURITY.md) para politica de reportes y verificacion `SHA256SUMS.txt`.
 
 ## Descargo de responsabilidad y licencia
-El uso de ecualizacion y ganancia excesiva puede danar audifonos o audicion; manten activas las protecciones de Auto-Preamp y revisa [DISCLAIMER.md](DISCLAIMER.md).
+El uso de ecualización y ganancia excesiva puede dañar audifonos o audicion; mantén activas las protecciones de Auto-Preamp y revisa [DISCLAIMER.md](DISCLAIMER.md).
 
 Distribuido bajo licencia **MIT** ([LICENSE](LICENSE)) - tal cual (`AS IS`), sin garantias.
 

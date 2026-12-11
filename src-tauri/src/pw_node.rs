@@ -228,7 +228,7 @@ fn run_pipewire_loop(
                         let end = (offset + size).min(bytes.len());
                         if end > offset {
                             let slice = &bytes[offset..end];
-                            for frame_bytes in slice.chunks_exact(32) {
+                            for frame_bytes in slice.as_chunks::<32>().0 {
                                 let mut ch = [0.0_f32; 8];
                                 for i in 0..8 {
                                     let b = i * 4;

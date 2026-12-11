@@ -9,22 +9,20 @@ use tauri::{AppHandle, Emitter, State};
 use crate::state::{AppState};
 
 pub(crate) fn cava_config_path() -> PathBuf {
-    if let Ok(runtime) = std::env::var("XDG_RUNTIME_DIR") {
-        if !runtime.is_empty() {
+    if let Ok(runtime) = std::env::var("XDG_RUNTIME_DIR")
+        && !runtime.is_empty() {
             return PathBuf::from(runtime).join("trex-cava.conf");
         }
-    }
     PathBuf::from("/tmp/trex-cava.conf")
 }
 
 pub(crate) fn stop_visualizer_inner(running: &Arc<AtomicBool>, child_slot: &Arc<Mutex<Option<Child>>>) {
     running.store(false, Ordering::SeqCst);
-    if let Ok(mut guard) = child_slot.lock() {
-        if let Some(mut child) = guard.take() {
+    if let Ok(mut guard) = child_slot.lock()
+        && let Some(mut child) = guard.take() {
             let _ = child.kill();
             let _ = child.wait();
         }
-    }
 }
 
 #[tauri::command]

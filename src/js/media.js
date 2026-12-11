@@ -443,6 +443,10 @@ export function initMedia() {
     if (document.hidden || !clipMeterEl || !clipLabelEl) return;
     try {
       const m = await invoke("get_audio_meter");
+      const sofaBanner = document.getElementById("sofa-warning-banner");
+      if (sofaBanner) {
+        sofaBanner.hidden = Boolean(m.sofa_loaded);
+      }
       const now = Date.now();
       if (m.clipped) {
         clipHoldUntil = now + 1800;

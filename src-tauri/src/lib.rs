@@ -108,6 +108,7 @@ pub fn run() {
             outputs::list_audio_outputs,
             outputs::set_audio_output,
             commands::get_audio_meter,
+            commands::get_app_version,
             commands::open_main_window,
             commands::hide_mini_window,
             commands::quit_app,

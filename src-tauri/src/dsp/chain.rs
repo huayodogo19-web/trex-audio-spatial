@@ -6,7 +6,7 @@ use super::biquad::{EqFilterType, Equalizer10Band, ParametricBand, ParametricEqu
 use super::dynamics::{
     db_to_linear, DialogueEnhancer, HeadphoneTuning, LoudnessBoost, StereoLimiter, VolumeLeveler,
 };
-use super::spatial::{SpatialEngine, SpatialMode, DEFAULT_ANGLES_71, DEFAULT_SOFA_PATH};
+use super::spatial::{downmix_71_to_stereo, SpatialEngine, SpatialMode, DEFAULT_ANGLES_71, DEFAULT_SOFA_PATH};
 use super::test_gen::{TestConfig, TestGenerator, TestTarget};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -245,6 +245,7 @@ pub struct SharedDspState {
     version: AtomicU64,
     meter_peak_bits: AtomicU32,
     meter_clipped: AtomicBool,
+    sofa_loaded: AtomicBool,
 }
 
 impl SharedDspState {
@@ -254,6 +255,7 @@ impl SharedDspState {
             version: AtomicU64::new(1),
             meter_peak_bits: AtomicU32::new(0),
             meter_clipped: AtomicBool::new(false),
+            sofa_loaded: AtomicBool::new(false),
         }
     }
 
@@ -290,6 +292,14 @@ impl SharedDspState {
         let peak = f32::from_bits(self.meter_peak_bits.swap(0, Ordering::AcqRel));
         let clipped = self.meter_clipped.swap(false, Ordering::AcqRel);
         (peak, clipped)
+    }
+
+    pub fn set_sofa_loaded(&self, loaded: bool) {
+        self.sofa_loaded.store(loaded, Ordering::Relaxed);
+    }
+
+    pub fn is_sofa_loaded(&self) -> bool {
+        self.sofa_loaded.load(Ordering::Relaxed)
     }
 }
 
@@ -338,6 +348,7 @@ impl DspChain {
 
     pub fn sync_if_needed(&mut self, shared: &SharedDspState) {
         shared.report_meter(self.block_peak, self.block_clipped);
+        shared.set_sofa_loaded(self.spatial.is_sofa_loaded());
         self.block_peak = 0.0;
         self.block_clipped = false;
         let ver = shared.version();
@@ -384,14 +395,13 @@ impl DspChain {
         self.current_master_gain += (self.target_master_gain - self.current_master_gain) * 0.002;
 
         if !self.master_enabled {
-            let c = ch[2] * 0.707;
-            let lfe = ch[3] * 0.5;
-            let l = (ch[0] + c + lfe + ch[4] * 0.707 + ch[6] * 0.707) * self.current_master_gain;
-            let r = (ch[1] + c + lfe + ch[5] * 0.707 + ch[7] * 0.707) * self.current_master_gain;
+            let (dl, dr) = downmix_71_to_stereo(&ch);
+            let l = dl * self.current_master_gain;
+            let r = dr * self.current_master_gain;
             let pk = l.abs().max(r.abs());
             if pk > self.block_peak { self.block_peak = pk; }
             if pk >= 0.995 { self.block_clipped = true; }
-            return (l, r);
+            return self.limiter.process_stereo(l, r);
         }
 
         let (l, r) = self.spatial.process_frame_71(&ch);
@@ -408,5 +418,23 @@ impl DspChain {
         if pk > self.block_peak { self.block_peak = pk; }
         if pk >= 0.995 { self.block_clipped = true; }
         self.limiter.process_stereo(l, r)
+    }
+}
+
+#[cfg(test)]
+mod v101_chain_tests {
+    use super::*;
+
+    #[test]
+    fn bypass_maestro_limita_downmix_71() {
+        let mut chain = DspChain::new(48000.0);
+        chain.master_enabled = false;
+        let hot_71 = [1.0_f32; 8];
+        let mut max_out = 0.0_f32;
+        for _ in 0..128 {
+            let (l, r) = chain.process_frame(&hot_71);
+            max_out = max_out.max(l.abs()).max(r.abs());
+        }
+        assert!(max_out <= 1.0, "Downmix con DSP apagado saturo: {}", max_out);
     }
 }

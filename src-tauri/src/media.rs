@@ -24,7 +24,7 @@ pub struct MediaState {
 
 pub(crate) fn base64_encode(input: &[u8]) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity(((input.len() + 2) / 3) * 4);
+    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
     for chunk in input.chunks(3) {
         let b0 = chunk[0] as u32;
         let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
@@ -35,12 +35,12 @@ pub(crate) fn base64_encode(input: &[u8]) -> String {
         if chunk.len() > 1 {
             out.push(TABLE[((n >> 6) & 63) as usize] as char);
         } else {
-            out.push_str("=");
+            out.push('=');
         }
         if chunk.len() > 2 {
             out.push(TABLE[(n & 63) as usize] as char);
         } else {
-            out.push_str("=");
+            out.push('=');
         }
     }
     out
@@ -63,15 +63,13 @@ pub(crate) fn percent_decode_path(raw: &str) -> String {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
-        if bytes[i] == 37 && i + 2 < bytes.len() {
-            if let Ok(s) = std::str::from_utf8(&bytes[i + 1..i + 3]) {
-                if let Ok(v) = u8::from_str_radix(s, 16) {
+        if bytes[i] == 37 && i + 2 < bytes.len()
+            && let Ok(s) = std::str::from_utf8(&bytes[i + 1..i + 3])
+                && let Ok(v) = u8::from_str_radix(s, 16) {
                     out.push(v);
                     i += 3;
                     continue;
                 }
-            }
-        }
         out.push(bytes[i]);
         i += 1;
     }
@@ -86,23 +84,20 @@ pub(crate) fn resolve_art_url(raw: &str, cache: &Mutex<(String, String)>) -> Str
     if trimmed.starts_with("data:") {
         return trimmed.to_string();
     }
-    if let Ok(guard) = cache.lock() {
-        if guard.0 == trimmed && !guard.1.is_empty() {
+    if let Ok(guard) = cache.lock()
+        && guard.0 == trimmed && !guard.1.is_empty() {
             return guard.1.clone();
         }
-    }
 
     let mut resolved = String::new();
     if let Some(rest) = trimmed.strip_prefix("file://") {
         let decoded = percent_decode_path(rest);
-        if let Ok(meta) = fs::metadata(&decoded) {
-            if meta.len() > 0 && meta.len() <= 3 * 1024 * 1024 {
-                if let Ok(bytes) = fs::read(&decoded) {
+        if let Ok(meta) = fs::metadata(&decoded)
+            && meta.len() > 0 && meta.len() <= 3 * 1024 * 1024
+                && let Ok(bytes) = fs::read(&decoded) {
                     let mime = detect_image_mime(&bytes);
                     resolved = format!("data:{};base64,{}", mime, base64_encode(&bytes));
                 }
-            }
-        }
     } else if (trimmed.starts_with("http://") || trimmed.starts_with("https://"))
         && trimmed.len() <= 2048
         && !trimmed.chars().any(|c| c.is_control() || c.is_whitespace())
@@ -122,22 +117,19 @@ pub(crate) fn resolve_art_url(raw: &str, cache: &Mutex<(String, String)>) -> Str
                 trimmed,
             ])
             .output()
-        {
-            if out.status.success() && !out.stdout.is_empty() {
+            && out.status.success() && !out.stdout.is_empty() {
                 let mime = detect_image_mime(&out.stdout);
                 resolved = format!("data:{};base64,{}", mime, base64_encode(&out.stdout));
             }
-        }
         if resolved.is_empty() {
             resolved = trimmed.to_string();
         }
     }
 
-    if !resolved.is_empty() {
-        if let Ok(mut guard) = cache.lock() {
+    if !resolved.is_empty()
+        && let Ok(mut guard) = cache.lock() {
             *guard = (trimmed.to_string(), resolved.clone());
         }
-    }
     resolved
 }
 
@@ -145,8 +137,7 @@ pub(crate) fn read_system_volume() -> (u32, bool) {
     if let Ok(out) = Command::new("wpctl")
         .args(["get-volume", "@DEFAULT_AUDIO_SINK@"])
         .output()
-    {
-        if out.status.success() {
+        && out.status.success() {
             let txt = String::from_utf8_lossy(&out.stdout);
             let muted = txt.contains("MUTED");
             for tok in txt.split_whitespace() {
@@ -156,20 +147,18 @@ pub(crate) fn read_system_volume() -> (u32, bool) {
                 }
             }
         }
-    }
     (100, false)
 }
 
 pub(crate) fn list_mpris_players() -> Vec<String> {
-    if let Ok(out) = Command::new("playerctl").arg("-l").output() {
-        if out.status.success() {
+    if let Ok(out) = Command::new("playerctl").arg("-l").output()
+        && out.status.success() {
             return String::from_utf8_lossy(&out.stdout)
                 .lines()
                 .map(|l| l.trim().to_string())
                 .filter(|l| !l.is_empty())
                 .collect();
         }
-    }
     Vec::new()
 }
 
@@ -208,8 +197,8 @@ pub(crate) fn query_media_state(selected: &str, art_cache: &Mutex<(String, Strin
         "{{status}}|||{{title}}|||{{artist}}|||{{album}}|||{{mpris:artUrl}}|||{{playerName}}|||{{mpris:length}}",
     ]);
 
-    if let Ok(out) = meta_cmd.output() {
-        if out.status.success() {
+    if let Ok(out) = meta_cmd.output()
+        && out.status.success() {
             let txt = String::from_utf8_lossy(&out.stdout);
             let line = txt.lines().next().unwrap_or("");
             if !line.is_empty() {
@@ -233,33 +222,28 @@ pub(crate) fn query_media_state(selected: &str, art_cache: &Mutex<(String, Strin
                 if let Some(v) = parts.get(5) {
                     state.player = (*v).to_string();
                 }
-                if let Some(v) = parts.get(6) {
-                    if let Ok(us) = v.trim().parse::<f64>() {
-                        if us > 0.0 {
+                if let Some(v) = parts.get(6)
+                    && let Ok(us) = v.trim().parse::<f64>()
+                        && us > 0.0 {
                             state.duration = us / 1_000_000.0;
                         }
-                    }
-                }
             }
         }
-    }
 
     if state.has_player {
         let mut pos_cmd = Command::new("playerctl");
         if let Some(p) = target_player {
             pos_cmd.args(["-p", p]);
         }
-        if let Ok(pos_out) = pos_cmd.arg("position").output() {
-            if pos_out.status.success() {
-                if let Ok(pos) = String::from_utf8_lossy(&pos_out.stdout).trim().parse::<f64>() {
+        if let Ok(pos_out) = pos_cmd.arg("position").output()
+            && pos_out.status.success()
+                && let Ok(pos) = String::from_utf8_lossy(&pos_out.stdout).trim().parse::<f64>() {
                     state.position = if state.duration > 0.0 {
                         pos.clamp(0.0, state.duration)
                     } else {
                         pos.max(0.0)
                     };
                 }
-            }
-        }
     }
     state
 }
