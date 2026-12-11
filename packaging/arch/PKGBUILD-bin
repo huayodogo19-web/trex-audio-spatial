@@ -1,0 +1,30 @@
+# Maintainer: huaydogo <https://github.com/huayodogo19-web/trex-audio-spatial>
+pkgname=trex-audio-spatial-bin
+pkgver=1.1.0
+pkgrel=1
+pkgdesc="PipeWire 7.1 spatial audio DSP and parametric equalizer (prebuilt binary)"
+arch=("x86_64")
+url="https://github.com/huayodogo19-web/trex-audio-spatial"
+license=("MIT")
+provides=("trex-audio-spatial")
+conflicts=("trex-audio-spatial")
+options=("!strip" "!debug")
+depends=(
+  "pipewire"
+  "pipewire-pulse"
+  "wireplumber"
+  "libmysofa"
+  "webkit2gtk-4.1"
+  "gtk3"
+  "playerctl"
+  "cava"
+  "curl"
+  "xdg-utils"
+)
+source=("${url}/releases/download/v${pkgver}/trex-audio-spatial_${pkgver}_amd64.deb")
+# Ejecutar updpkgsums tras publicarse los assets del tag en GitHub Releases
+sha256sums=("SKIP")
+
+package() {
+  bsdtar -xf "${srcdir}/data.tar."* -C "${pkgdir}/"
+}

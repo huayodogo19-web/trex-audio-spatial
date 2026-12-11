@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>T-REX AUDIO SPATIAL v1.0.1</title>
+    <title>T-REX AUDIO SPATIAL v1.1.0</title>
     <link rel="stylesheet" href="styles.css" />
     <script type="module" src="main.js" defer></script>
   </head>
@@ -13,7 +13,7 @@
         <div class="brand">
           <div class="logo-ring"><span id="logo-mode">7.1</span></div>
           <div>
-            <h1>T-REX AUDIO SPATIAL <span class="ver-tag">v1.0.1</span></h1>
+            <h1>T-REX AUDIO SPATIAL <span class="ver-tag">v1.1.0</span></h1>
             <p class="subtitle" id="status-text">PipeWire 48 kHz · Motor Espacial Activo</p>
             <div id="sofa-warning-banner" class="sofa-warning" hidden>Archivo HRTF (.sofa) no encontrado — mezcla estéreo de respaldo activa para conservar diálogos.</div>
           </div>
@@ -28,6 +28,7 @@
         </nav>
 
         <div class="topbar-actions">
+          <button id="update-badge-btn" class="update-badge" type="button" hidden></button>
           <div id="clip-meter" class="clip-meter" title="Indicador de saturación (Clipping) del motor DSP">
             <span class="clip-dot"></span>
             <span id="clip-label">OK</span>
@@ -544,6 +545,25 @@
             </div>
             <input type="checkbox" id="toggle-autostart" />
           </label>
+        </section>
+        <section class="panel" id="updates-panel">
+          <div class="section-head">
+            <h2>Actualizaciones</h2>
+            <span class="pill subtle" id="update-check-pill">DESACTIVADO</span>
+          </div>
+          <label class="switch-row">
+            <div>
+              <strong>Comprobar al iniciar</strong>
+              <span>Consulta GitHub Releases al abrir la app sin ventanas emergentes (apagado por defecto)</span>
+            </div>
+            <input type="checkbox" id="toggle-update-check" />
+          </label>
+          <div class="update-actions-row">
+            <button id="check-updates-btn" class="ghost-btn" type="button">Buscar ahora</button>
+            <button id="open-update-btn" class="ghost-btn" type="button" hidden>Ver en GitHub</button>
+            <button id="skip-update-btn" class="ghost-btn" type="button" hidden>Omitir versión</button>
+            <span class="update-status-text" id="update-status-text"></span>
+          </div>
         </section>
         <section class="panel">
           <div class="section-head">

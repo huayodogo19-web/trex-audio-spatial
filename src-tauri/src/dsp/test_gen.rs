@@ -194,8 +194,8 @@ mod tests {
         for _ in 0..3200 {
             let f = tgen.next_frame(&cfg).unwrap();
             energy_4 += f[4] * f[4];
-            for i in 0..8 {
-                if i != 4 { energy_others += f[i] * f[i]; }
+            for (i, &val) in f.iter().enumerate() {
+                if i != 4 { energy_others += val * val; }
             }
         }
         assert!(energy_4 > 0.01);

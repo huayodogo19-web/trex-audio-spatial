@@ -1,0 +1,45 @@
+# Maintainer: huaydogo <https://github.com/huayodogo19-web/trex-audio-spatial>
+pkgname=trex-audio-spatial
+pkgver=1.1.0
+pkgrel=1
+pkgdesc="PipeWire 7.1 spatial audio DSP and parametric equalizer"
+arch=("x86_64")
+url="https://github.com/huayodogo19-web/trex-audio-spatial"
+license=("MIT")
+options=("!debug")
+depends=(
+  "pipewire"
+  "pipewire-pulse"
+  "wireplumber"
+  "libmysofa"
+  "webkit2gtk-4.1"
+  "gtk3"
+  "playerctl"
+  "cava"
+  "curl"
+  "xdg-utils"
+)
+makedepends=("rust" "cargo" "clang" "pkgconf")
+source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz")
+# Ejecutar updpkgsums al publicar cada nuevo tag en AUR
+sha256sums=("SKIP")
+
+build() {
+  cd "${srcdir}/${pkgname}-${pkgver}/src-tauri"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR=target
+  cargo build --frozen --release --bin trex-audio-spatial || cargo build --release --bin trex-audio-spatial
+}
+
+check() {
+  cd "${srcdir}/${pkgname}-${pkgver}/src-tauri"
+  cargo test --release --lib
+}
+
+package() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+  install -Dm755 "src-tauri/target/release/trex-audio-spatial" "${pkgdir}/usr/bin/trex-audio-spatial"
+  install -Dm644 "packaging/arch/trex-audio-spatial.desktop" "${pkgdir}/usr/share/applications/trex-audio-spatial.desktop"
+  install -Dm644 "packaging/arch/trex-audio-spatial.png" "${pkgdir}/usr/share/icons/hicolor/512x512/apps/trex-audio-spatial.png"
+  install -Dm644 "LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}

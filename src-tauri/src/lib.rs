@@ -7,6 +7,7 @@ mod ipc;
 mod media;
 mod outputs;
 mod state;
+mod updates;
 mod visualizer;
 
 pub use state::socket_path;
@@ -47,6 +48,8 @@ pub fn run() {
             theme: Mutex::new(initial.theme),
             language: Mutex::new(initial.language),
             autostart: Mutex::new(initial.autostart),
+            update_check_enabled: Mutex::new(initial.update_check_enabled),
+            skipped_update_version: Mutex::new(initial.skipped_update_version),
             vis_running: Arc::new(AtomicBool::new(false)),
             vis_child: Arc::new(Mutex::new(None)),
             selected_player: Mutex::new(String::new()),
@@ -98,6 +101,10 @@ pub fn run() {
             commands::reset_theme,
             commands::set_language,
             autostart::set_autostart,
+            updates::set_update_check_enabled,
+            updates::skip_update_version,
+            updates::check_for_updates,
+            updates::open_update_url,
             media::get_media_state,
             media::media_control,
             media::media_seek,

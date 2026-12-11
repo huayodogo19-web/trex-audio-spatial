@@ -8,6 +8,7 @@ import { renderAll, renderMeta } from "./js/render.js";
 import { appState, formatDb, invoke } from "./js/state.js";
 import { initTest360, renderTestUI } from "./js/test360.js";
 import { buildThemePresets, initThemes } from "./js/themes.js";
+import { initUpdates, renderUpdatesUI } from "./js/updates.js";
 import { initVisualizer } from "./js/visualizer.js";
 
 // Pestañas
@@ -109,6 +110,7 @@ if (window.__TAURI__ && window.__TAURI__.event) {
       renderAll();
       renderTestUI();
       renderV131UI();
+      renderUpdatesUI();
     }
   });
 }
@@ -125,12 +127,14 @@ initTest360();
 initThemes();
 initVisualizer();
 initMedia();
+initUpdates();
 
 invoke("get_config").then((initial) => {
   appState.config = initial;
   renderAll();
   renderTestUI();
   renderV131UI();
+  renderUpdatesUI();
 });
 
 const aboutKofiBtn = document.getElementById("about-kofi-btn");
