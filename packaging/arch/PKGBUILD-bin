@@ -1,6 +1,6 @@
 # Maintainer: huaydogo <https://github.com/huayodogo19-web/trex-audio-spatial>
 pkgname=trex-audio-spatial-bin
-pkgver=1.0.1
+pkgver=1.1.0
 pkgrel=1
 pkgdesc="PipeWire 7.1 spatial audio DSP and parametric equalizer (prebuilt binary)"
 arch=("x86_64")
