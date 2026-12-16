@@ -12,13 +12,15 @@ mod visualizer;
 
 pub use state::socket_path;
 
+use std::collections::HashSet;
 use std::io::{Write};
 use std::os::unix::net::{UnixStream};
 use std::sync::atomic::{AtomicBool};
 use std::sync::{Arc, Mutex};
 use tauri::{Manager, WindowEvent};
 use crate::dsp::chain::{SharedDspState};
-use crate::pw_node::AudioEngineHandle;
+use crate::outputs::start_call_bypass_monitor;
+use crate::pw_node::{sanitize_quantum_frames, AudioEngineHandle};
 use crate::autostart::sync_autostart_file;
 use crate::ipc::{start_ipc_server};
 use crate::state::{AppState, load_config};
@@ -38,8 +40,9 @@ pub fn run() {
     if initial.autostart {
         sync_autostart_file(true);
     }
+    let initial_quantum = sanitize_quantum_frames(initial.quantum_frames);
     let shared = Arc::new(SharedDspState::new(initial.active));
-    let engine = AudioEngineHandle::start(shared.clone());
+    let engine = AudioEngineHandle::start_with_quantum(shared.clone(), initial_quantum);
 
     tauri::Builder::default()
         .manage(AppState {
@@ -50,6 +53,9 @@ pub fn run() {
             autostart: Mutex::new(initial.autostart),
             update_check_enabled: Mutex::new(initial.update_check_enabled),
             skipped_update_version: Mutex::new(initial.skipped_update_version),
+            quantum_frames: Mutex::new(initial_quantum),
+            call_auto_bypass: Mutex::new(initial.call_auto_bypass),
+            bypassed_call_inputs: Mutex::new(HashSet::new()),
             vis_running: Arc::new(AtomicBool::new(false)),
             vis_child: Arc::new(Mutex::new(None)),
             selected_player: Mutex::new(String::new()),
@@ -58,6 +64,7 @@ pub fn run() {
         })
         .setup(|app| {
             start_ipc_server(app.handle().clone());
+            start_call_bypass_monitor(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -74,6 +81,8 @@ pub fn run() {
             commands::set_profile,
             commands::set_master,
             commands::set_master_volume,
+            commands::set_balance_db,
+            commands::set_night_mode,
             commands::set_spatial,
             commands::set_headphone,
             commands::set_intensity,
@@ -120,6 +129,8 @@ pub fn run() {
             commands::hide_mini_window,
             commands::quit_app,
             commands::open_project_link,
+            commands::set_quantum_frames,
+            commands::set_call_auto_bypass,
         ])
         .run(tauri::generate_context!())
         .expect("Error al ejecutar T-REX AUDIO SPATIAL");

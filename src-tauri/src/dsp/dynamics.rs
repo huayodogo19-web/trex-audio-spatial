@@ -254,6 +254,54 @@ impl StereoLimiter {
     }
 }
 
+/// Modo Noche ligero O(1): comprime picos bruscos y levanta pasajes suaves
+/// para escuchar peliculas o videos a volumen bajo sin sobresaltos.
+pub struct NightMode {
+    pub enabled: bool,
+    env: f32,
+    gain: f32,
+    attack: f32,
+    release: f32,
+    smooth: f32,
+}
+
+impl NightMode {
+    pub fn new(sample_rate: f32) -> Self {
+        let sr = sample_rate.max(8_000.0);
+        Self {
+            enabled: false,
+            env: 0.0,
+            gain: 1.0,
+            attack: (-1.0 / (0.008 * sr)).exp(),
+            release: (-1.0 / (0.220 * sr)).exp(),
+            smooth: (-1.0 / (0.020 * sr)).exp(),
+        }
+    }
+
+    #[inline]
+    pub fn process_stereo(&mut self, l: f32, r: f32) -> (f32, f32) {
+        if !self.enabled {
+            self.gain += (1.0 - self.gain) * 0.01;
+            return (l * self.gain, r * self.gain);
+        }
+        let peak = l.abs().max(r.abs());
+        let coeff = if peak > self.env { self.attack } else { self.release };
+        self.env = coeff * self.env + (1.0 - coeff) * peak;
+
+        let target = if self.env < 0.003 {
+            1.0
+        } else if self.env < 0.09 {
+            (0.09 / self.env).powf(0.32).min(1.85)
+        } else if self.env > 0.28 {
+            (0.28 / self.env).powf(0.62).max(0.35)
+        } else {
+            1.0
+        };
+        self.gain = self.smooth * self.gain + (1.0 - self.smooth) * target;
+        (l * self.gain, r * self.gain)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

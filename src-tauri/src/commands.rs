@@ -1,10 +1,13 @@
 use std::fs;
+use std::thread;
+use std::time::Duration;
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 use crate::dsp::biquad::{ParametricBand, MAX_PARAMETRIC_BANDS};
 use crate::dsp::chain::{DspSettings, EqMode, HeadphoneType, PersistedConfig, Profile, SavedProfile, SpatialSetting, ThemeSettings};
 use crate::dsp::spatial::DEFAULT_ANGLES_71;
 use crate::dsp::test_gen::{TestConfig, TestTarget};
+use crate::pw_node::{sanitize_quantum_frames, AudioEngineHandle};
 use crate::state::{AppState, socket_path, build_snapshot, snapshot_save_emit, default_peq};
 use crate::visualizer::{stop_visualizer_inner};
 
@@ -402,4 +405,52 @@ pub fn open_project_link(target: String) -> Result<(), String> {
         .spawn()
         .map_err(|e| format!("No se pudo abrir el navegador: {}", e))?;
     Ok(())
+}
+
+#[tauri::command]
+pub fn set_balance_db(app: AppHandle, state: State<AppState>, value: f32) -> PersistedConfig {
+    state.shared.update(|s| s.balance_db = value.clamp(-6.0, 6.0));
+    snapshot_save_emit(&app, &state)
+}
+
+#[tauri::command]
+pub fn set_night_mode(app: AppHandle, state: State<AppState>, enabled: bool) -> PersistedConfig {
+    state.shared.update(|s| {
+        s.night_mode = enabled;
+        s.profile = Profile::Custom;
+    });
+    snapshot_save_emit(&app, &state)
+}
+
+#[tauri::command]
+pub fn set_quantum_frames(
+    app: AppHandle,
+    state: State<AppState>,
+    frames: u32,
+) -> PersistedConfig {
+    let q = sanitize_quantum_frames(frames);
+    let prev = {
+        let mut slot = state.quantum_frames.lock().unwrap();
+        let old = *slot;
+        *slot = q;
+        old
+    };
+    if prev != q {
+        let mut eng = state._engine.lock().unwrap();
+        eng.stop();
+        thread::sleep(Duration::from_millis(120));
+        *eng = AudioEngineHandle::start_with_quantum(state.shared.clone(), q);
+    }
+    snapshot_save_emit(&app, &state)
+}
+
+#[tauri::command]
+pub fn set_call_auto_bypass(
+    app: AppHandle,
+    state: State<AppState>,
+    enabled: bool,
+) -> PersistedConfig {
+    *state.call_auto_bypass.lock().unwrap() = enabled;
+    crate::outputs::sync_call_bypass(&state);
+    snapshot_save_emit(&app, &state)
 }
