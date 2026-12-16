@@ -16,6 +16,8 @@ export const MODE_BADGES = {
   surround71: "7.1",
   surround51: "5.1",
   stereo21: "2.1",
+  speakers: "XTC",
+  monitor: "MON",
   bypass: "2.0",
 };
 

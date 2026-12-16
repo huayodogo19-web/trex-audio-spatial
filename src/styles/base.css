@@ -452,6 +452,10 @@ select:focus {
   font-size: 11px;
 }
 
+.segmented.six {
+  grid-template-columns: repeat(6, 1fr);
+}
+
 .segmented.four {
   grid-template-columns: repeat(4, 1fr);
 }
