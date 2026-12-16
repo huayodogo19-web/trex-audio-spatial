@@ -198,6 +198,18 @@ const ES_TO_EN = {
   "Sin presets propios guardados.": "No custom presets saved.",
   "Abrir Panel": "Open Panel",
   "Salir": "Quit"
+  "Bocinas": "Speakers",
+  "Monitor": "Monitor",
+  "Modo Noche": "Night Mode",
+  "Suaviza explosiones y picos manteniendo voces claras": "Softens explosions and peaks while keeping voices clear",
+  "Balance L / R": "L / R Balance",
+  "Centro (0.0 dB)": "Center (0.0 dB)",
+  "Auto-Bypass en llamadas (PipeWire)": "Call Auto-Bypass (PipeWire)",
+  "Envía Discord, Zoom, Teams y Meet directo al hardware con latencia cero (0% CPU en reposo)": "Routes Discord, Zoom, Teams and Meet directly to hardware with zero latency (0% idle CPU)",
+  "Latencia del Motor PipeWire (Quantum)": "PipeWire Engine Latency (Quantum)",
+  "256 · Baja (5.3 ms)": "256 · Low (5.3 ms)",
+  "512 · Equilibrada": "512 · Balanced",
+  "1024 · Ahorro CPU": "1024 · CPU Saver",
 };
 
 const HINT_EN = {

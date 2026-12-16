@@ -59,6 +59,28 @@ export function renderMeta() {
   toggleLoudness.checked = s.loudness_boost;
   toggleDialogue.checked = s.dialogue_enhancer;
   toggleLeveler.checked = s.volume_leveler;
+  const toggleCallBypass = document.getElementById("toggle-call-auto-bypass");
+  if (toggleCallBypass) toggleCallBypass.checked = appState.config.call_auto_bypass !== false;
+  const qVal = Number(appState.config.quantum_frames || 512);
+  const qPill = document.getElementById("quantum-pill");
+  if (qPill) {
+    const ms = ((qVal / 48000) * 1000).toFixed(1);
+    qPill.textContent = `${qVal} frames (~${ms} ms)`;
+  }
+  document.querySelectorAll("#quantum-segmented button").forEach((btn) => {
+    btn.classList.toggle("active", Number(btn.dataset.quantum) === qVal);
+  });
+  const toggleNight = document.getElementById("toggle-night-mode");
+  if (toggleNight) toggleNight.checked = Boolean(s.night_mode);
+  const balSlider = document.getElementById("balance-slider");
+  const balPill = document.getElementById("balance-pill");
+  const balVal = Number(s.balance_db ?? 0);
+  if (balSlider) balSlider.value = String(balVal);
+  if (balPill) {
+    if (Math.abs(balVal) < 0.05) balPill.textContent = lang === "en" ? "Center (0.0 dB)" : "Centro (0.0 dB)";
+    else if (lang === "en") balPill.textContent = balVal < 0 ? `Left ${Math.abs(balVal).toFixed(1)} dB` : `Right ${balVal.toFixed(1)} dB`;
+    else balPill.textContent = balVal < 0 ? `Izq ${Math.abs(balVal).toFixed(1)} dB` : `Der ${balVal.toFixed(1)} dB`;
+  }
   toggleEq.checked = s.eq_enabled;
   togglePreamp.checked = s.auto_preamp;
   updatePreampReadout();

@@ -11,7 +11,7 @@ fn main() {
     let mut engine = AudioEngineHandle::start(shared.clone());
 
     println!("=== Spatial Audio v2 ACTIVO ===");
-    println!("Comandos: game | movie | music | voice | 71 | 51 | 21 | bypass | diadema | inear | off | on | quit");
+    println!("Comandos: game | movie | music | voice | 71 | 51 | 21 | speakers | monitor | bypass | night-on | night-off | diadema | inear | off | on | quit");
 
     let stdin = io::stdin();
     let mut line = String::new();
@@ -28,7 +28,11 @@ fn main() {
             "71" => { shared.update(|s| s.spatial = SpatialSetting::Surround71); println!("Modo: 7.1"); }
             "51" => { shared.update(|s| s.spatial = SpatialSetting::Surround51); println!("Modo: 5.1"); }
             "21" => { shared.update(|s| s.spatial = SpatialSetting::Stereo21); println!("Modo: 2.1"); }
+            "speakers" => { shared.update(|s| s.spatial = SpatialSetting::Speakers); println!("Modo: Bocinas (XTC)"); }
+            "monitor" => { shared.update(|s| s.spatial = SpatialSetting::Monitor); println!("Modo: Monitor"); }
             "bypass" => { shared.update(|s| s.spatial = SpatialSetting::Bypass); println!("Modo: Directo"); }
+            "night-on" => { shared.update(|s| s.night_mode = true); println!("Modo Noche: ON"); }
+            "night-off" => { shared.update(|s| s.night_mode = false); println!("Modo Noche: OFF"); }
             "diadema" => { shared.update(|s| s.headphone_type = HeadphoneType::OverEar); println!("Audifonos: Diadema"); }
             "inear" => { shared.update(|s| s.headphone_type = HeadphoneType::InEar); println!("Audifonos: In-Ear"); }
             "off" => { shared.update(|s| s.master_enabled = false); println!("DSP: APAGADO"); }

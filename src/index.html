@@ -228,10 +228,12 @@
               <h2>Modo Espacial</h2>
               <span class="pill subtle" id="intensity-pill">Intensidad: 70%</span>
             </div>
-            <div class="segmented four" id="spatial-segmented">
+            <div class="segmented six" id="spatial-segmented">
               <button data-spatial="surround71" type="button">7.1</button>
               <button data-spatial="surround51" type="button">5.1</button>
               <button data-spatial="stereo21" type="button">2.1</button>
+              <button data-spatial="speakers" type="button">Bocinas</button>
+              <button data-spatial="monitor" type="button">Monitor</button>
               <button data-spatial="bypass" type="button">Directo</button>
             </div>
 
@@ -278,12 +280,26 @@
               </div>
               <input type="checkbox" id="toggle-leveler" />
             </label>
+            <label class="switch-row">
+              <div>
+                <strong>Modo Noche</strong>
+                <span>Suaviza explosiones y picos manteniendo voces claras</span>
+              </div>
+              <input type="checkbox" id="toggle-night-mode" />
+            </label>
             <div class="intensity-row">
               <div class="intensity-labels">
                 <span>Volumen Maestro (Post-DSP)</span>
                 <span>-36 dB · 0 dB · +6 dB</span>
               </div>
               <input id="master-vol-slider" type="range" min="-36" max="6" step="0.5" value="0" />
+            </div>
+            <div class="intensity-row">
+              <div class="intensity-labels">
+                <span>Balance L / R</span>
+                <span id="balance-pill">Centro (0.0 dB)</span>
+              </div>
+              <input id="balance-slider" type="range" min="-6" max="6" step="0.5" value="0" />
             </div>
           </div>
         </section>
@@ -516,10 +532,12 @@
 
             <div class="hp-block">
               <span class="mini-title">Comparación Rápida A/B en Vivo</span>
-              <div class="segmented four" id="test-spatial-segmented">
+              <div class="segmented six" id="test-spatial-segmented">
                 <button data-spatial="surround71" type="button">7.1</button>
                 <button data-spatial="surround51" type="button">5.1</button>
                 <button data-spatial="stereo21" type="button">2.1</button>
+                <button data-spatial="speakers" type="button">Bocinas</button>
+                <button data-spatial="monitor" type="button">Monitor</button>
                 <button data-spatial="bypass" type="button">Directo</button>
               </div>
             </div>
@@ -545,6 +563,24 @@
             </div>
             <input type="checkbox" id="toggle-autostart" />
           </label>
+          <label class="switch-row">
+            <div>
+              <strong>Auto-Bypass en llamadas (PipeWire)</strong>
+              <span>Envía Discord, Zoom, Teams y Meet directo al hardware con latencia cero (0% CPU en reposo)</span>
+            </div>
+            <input type="checkbox" id="toggle-call-auto-bypass" />
+          </label>
+          <div class="hp-block" style="margin-top: 10px;">
+            <div class="intensity-labels" style="margin-bottom: 6px;">
+              <span class="mini-title">Latencia del Motor PipeWire (Quantum)</span>
+              <span class="pill subtle" id="quantum-pill">512 frames (~10.7 ms)</span>
+            </div>
+            <div class="segmented three" id="quantum-segmented">
+              <button data-quantum="256" type="button">256 · Baja (5.3 ms)</button>
+              <button data-quantum="512" type="button">512 · Equilibrada</button>
+              <button data-quantum="1024" type="button">1024 · Ahorro CPU</button>
+            </div>
+          </div>
         </section>
         <section class="panel" id="updates-panel">
           <div class="section-head">

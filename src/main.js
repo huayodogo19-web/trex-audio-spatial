@@ -86,6 +86,52 @@ toggleLeveler.addEventListener("change", async () => {
   renderMeta();
 });
 
+const toggleNightEl = document.getElementById("toggle-night-mode");
+if (toggleNightEl) {
+  toggleNightEl.addEventListener("change", async () => {
+    appState.activeSavedName = null;
+    appState.config = await invoke("set_night_mode", { enabled: toggleNightEl.checked });
+    renderMeta();
+  });
+}
+
+const balanceSliderEl = document.getElementById("balance-slider");
+if (balanceSliderEl) {
+  balanceSliderEl.addEventListener("input", async () => {
+    const val = parseFloat(balanceSliderEl.value);
+    const pill = document.getElementById("balance-pill");
+    if (pill) {
+      const isEn = appState.config && appState.config.language === "en";
+      if (Math.abs(val) < 0.05) pill.textContent = isEn ? "Center (0.0 dB)" : "Centro (0.0 dB)";
+      else if (isEn) pill.textContent = val < 0 ? `Left ${Math.abs(val).toFixed(1)} dB` : `Right ${val.toFixed(1)} dB`;
+      else pill.textContent = val < 0 ? `Izq ${Math.abs(val).toFixed(1)} dB` : `Der ${val.toFixed(1)} dB`;
+    }
+    appState.config = await invoke("set_balance_db", { value: val });
+  });
+  balanceSliderEl.addEventListener("dblclick", async () => {
+    balanceSliderEl.value = "0";
+    appState.config = await invoke("set_balance_db", { value: 0 });
+    renderMeta();
+  });
+}
+
+const toggleCallBypassEl = document.getElementById("toggle-call-auto-bypass");
+if (toggleCallBypassEl) {
+  toggleCallBypassEl.addEventListener("change", async () => {
+    appState.config = await invoke("set_call_auto_bypass", { enabled: toggleCallBypassEl.checked });
+    renderMeta();
+  });
+}
+
+document.querySelectorAll("#quantum-segmented button").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    const frames = parseInt(btn.dataset.quantum, 10);
+    if (!Number.isFinite(frames)) return;
+    appState.config = await invoke("set_quantum_frames", { frames });
+    renderMeta();
+  });
+});
+
 toggleEq.addEventListener("change", async () => {
   appState.config = await invoke("set_eq_enabled", { enabled: toggleEq.checked });
   renderMeta();
