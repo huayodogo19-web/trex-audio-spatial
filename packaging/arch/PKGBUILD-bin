@@ -22,8 +22,7 @@ depends=(
   "xdg-utils"
 )
 source=("${url}/releases/download/v${pkgver}/trex-audio-spatial_${pkgver}_amd64.deb")
-# Ejecutar updpkgsums tras publicarse los assets del tag en GitHub Releases
-sha256sums=("SKIP")
+sha256sums=("2f7a8e634c4e58310db632daf7f888ae5e060aff395d7c985cb414f3407c0dda")
 
 package() {
   bsdtar -xf "${srcdir}/data.tar."* -C "${pkgdir}/"
