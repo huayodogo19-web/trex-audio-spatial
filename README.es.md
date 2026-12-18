@@ -74,7 +74,7 @@ Si este software te resulta útil y quieres apoyar su desarrollo independiente, 
 |---|---|---|---|
 | **T-Rex Audio Spatial** | Linux (`PipeWire`) | Edición completa: DSP lock-free `rtrb`, XTC/Monitor, Modo Noche, temas dinámicos, media y CAVA | [v2.0.0](https://github.com/huayodogo19-web/trex-audio-spatial/releases/tag/v2.0.0) |
 | **Carnotaurus Audio** | Linux (`PipeWire`) + Windows Portable | Edición ligera: interfaz sólida, bajo consumo, sin CAVA + `.exe` portable para Windows | [v1.2.0](https://github.com/huayodogo19-web/carnotaurus-audio/releases/tag/v1.2.0) |
-| **Raptor Spatial Audio** | Android | 100% offline nativo Kotlin + C++ JNI, sin permiso `INTERNET` | [v1.0.0-snapshot.2](https://github.com/huayodogo19-web/raptor-spatial-audio/releases/tag/v1.0.0-snapshot.2) |
+| **Raptor Spatial Audio** | Android | EQ del sistema, dinámica multibanda y AutoEQ (`DynamicsProcessing`, 100% offline, sin permiso `INTERNET`) | [v1.0.0](https://github.com/huayodogo19-web/raptor-spatial-audio/releases/tag/v1.0.0) |
 
 ### Verificar Integridad (`SHA256SUMS.txt`)
 
